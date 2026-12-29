@@ -26,6 +26,9 @@
   --nav-bg: rgba(255, 255, 255, .88);
   --nav-shadow: 0 12px 34px -8px rgba(30, 38, 90, .20);
   --radius: 22px;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-soft: cubic-bezier(.4, 0, .2, 1);
 }
 
 [data-theme="dark"] {
@@ -84,15 +87,22 @@ a { color: var(--primary); }
 
 :focus-visible { outline: 2.5px solid var(--primary); outline-offset: 2px; }
 
+/* Плавная смена светлой/тёмной темы */
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color .38s ease, border-color .38s ease, color .38s ease, box-shadow .38s ease !important;
+}
+
 .app { max-width: 520px; margin: 0 auto; min-height: 100vh; position: relative; }
 
 .view {
   display: none;
   padding: 0 16px calc(132px + env(safe-area-inset-bottom));
 }
-.view.active { display: block; animation: viewIn .28s ease both; }
+.view.active { display: block; animation: viewIn .4s var(--ease-out) both; }
 @keyframes viewIn {
-  from { opacity: 0; transform: translateY(7px); }
+  from { opacity: 0; transform: translateY(12px) scale(.995); }
   to { opacity: 1; transform: none; }
 }
 
@@ -175,10 +185,12 @@ a { color: var(--primary); }
   font-size: 14.5px;
   font-weight: 700;
   line-height: 1.2;
-  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  transition: transform .22s var(--ease-out), box-shadow .28s var(--ease-out), background-color .25s ease, color .25s ease, filter .2s ease;
   text-decoration: none;
 }
-.btn:active { transform: scale(.975); }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: scale(.97) translateY(0); }
+.btn:disabled:hover { transform: none; }
 .btn .ic { width: 18px; height: 18px; }
 .btn.primary {
   background: linear-gradient(135deg, #5b5bd6 0%, #7c5cff 100%);
@@ -204,9 +216,10 @@ a { color: var(--primary); }
   background: var(--surface-2);
   color: var(--text-2);
   flex: none;
-  transition: background .15s ease, color .15s ease;
+  transition: background-color .22s ease, color .22s ease, transform .22s var(--ease-spring);
 }
-.icon-btn:hover { background: var(--surface-3); color: var(--text); }
+.icon-btn:hover { background: var(--surface-3); color: var(--text); transform: translateY(-1px); }
+.icon-btn:active { transform: scale(.9); }
 .icon-btn .ic { width: 19px; height: 19px; }
 .icon-btn.danger { background: var(--red-soft); color: var(--red); }
 
@@ -221,10 +234,10 @@ a { color: var(--primary); }
   color: var(--text);
   box-shadow: var(--shadow-sm);
   flex: none;
-  transition: background .15s ease, transform .15s ease;
+  transition: background-color .22s ease, border-color .22s ease, transform .22s var(--ease-spring), box-shadow .25s var(--ease-out);
 }
-.round-btn:hover { background: var(--surface-2); }
-.round-btn:active { transform: scale(.94); }
+.round-btn:hover { background: var(--surface-2); transform: translateY(-1px); box-shadow: var(--shadow); }
+.round-btn:active { transform: scale(.92); }
 .round-btn .ic { width: 20px; height: 20px; }
 .round-btn.sm { width: 36px; height: 36px; }
 .round-btn.sm .ic { width: 18px; height: 18px; }
@@ -243,11 +256,12 @@ a { color: var(--primary); }
   background: linear-gradient(135deg, #5b5bd6 0%, #8b5cf6 60%, #a855f7 100%);
   box-shadow: 0 12px 26px -6px rgba(91, 91, 214, .6), inset 0 1px 0 rgba(255, 255, 255, .25);
   z-index: 45;
-  transition: transform .15s ease, opacity .2s ease;
+  transition: transform .35s var(--ease-spring), opacity .25s ease, box-shadow .25s ease;
 }
 .fab .ic, .fab svg { width: 26px; height: 26px; }
-.fab:active { transform: scale(.93); }
-.fab.hidden { display: none; }
+.fab:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 32px -6px rgba(91, 91, 214, .7), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.fab:active { transform: scale(.92); }
+.fab.hidden { opacity: 0; transform: scale(.4) translateY(16px); pointer-events: none; }
 
 /* ---------- Нижняя навигация ---------- */
 .tabbar {
@@ -281,11 +295,13 @@ a { color: var(--primary); }
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.15;
-  transition: background .18s ease, color .18s ease;
+  transition: background-color .28s var(--ease-out), color .28s var(--ease-out), transform .2s var(--ease-out);
 }
-.tab .ic, .tab svg { width: 23px; height: 23px; }
+.tab:active { transform: scale(.93); }
+.tab .ic, .tab svg { width: 23px; height: 23px; transition: transform .38s var(--ease-spring); }
 .tab:hover { color: var(--text-2); }
 .tab.active { color: var(--primary); background: var(--primary-soft); }
+.tab.active .ic, .tab.active svg { transform: translateY(-2px) scale(1.08); }
 
 /* ---------- Обзор ---------- */
 .balance-card {
@@ -422,8 +438,10 @@ a { color: var(--primary); }
 .donut-wrap.has-selection .donut-seg.hovered:not(.selected) { opacity: .55; }
 .donut-seg.hovered { opacity: 1; filter: brightness(1.08); }
 .donut-seg.selected { filter: brightness(1.04) saturate(1.08); }
-.donut-seg:focus-visible { filter: brightness(1.1) drop-shadow(0 0 5px rgba(124, 92, 255, .55)); }
+.donut-seg:focus-visible { outline: none !important; filter: brightness(1.1) drop-shadow(0 0 5px rgba(124, 92, 255, .55)); }
 .donut-hit { fill: transparent; stroke: transparent; pointer-events: all; cursor: pointer; }
+.donut-hit, .donut-hit:focus, .donut-hit:focus-visible { outline: none !important; -webkit-tap-highlight-color: transparent; }
+.donut-seg:focus { outline: none !important; -webkit-tap-highlight-color: transparent; }
 .donut-halo { pointer-events: none; }
 .donut-halo.halo-a { opacity: .16; }
 .donut-halo.halo-b { opacity: .10; }
@@ -1436,6 +1454,88 @@ textarea.input { resize: vertical; min-height: 70px; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 [data-theme="dark"] .toast { background: #f1f3f9; color: #111827; }
+
+/* ---------- Плавные анимации и переходы ---------- */
+@keyframes itemIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes barGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes barFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dotPop {
+  0% { opacity: 0; transform: scale(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes contentIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes daypartIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.quick { transition: transform .22s var(--ease-out), box-shadow .28s var(--ease-out), background-color .25s ease; }
+.quick:active { transform: scale(.95); }
+.status-pill { transition: transform .2s var(--ease-spring), filter .2s ease, box-shadow .2s ease; }
+.status-pill:active { transform: scale(.94); }
+.fchip { transition: background-color .22s ease, color .22s ease, border-color .22s ease, transform .18s var(--ease-out); }
+.fchip:active { transform: scale(.95); }
+.chip { transition: background-color .22s ease, color .22s ease, transform .18s var(--ease-out); }
+.chip:active { transform: scale(.94); }
+.cur-btn { transition: background-color .22s ease, border-color .22s ease, color .22s ease, transform .2s var(--ease-spring); }
+.cur-btn:active { transform: scale(.95); }
+.cat-opt { transition: transform .2s var(--ease-spring), background-color .22s ease, border-color .22s ease; }
+.emoji-opt { transition: transform .2s var(--ease-spring), background-color .2s ease, border-color .2s ease; }
+.color-opt { transition: transform .2s var(--ease-spring), box-shadow .2s ease; }
+.status-opt { transition: border-color .22s ease, background-color .22s ease, transform .18s var(--ease-out); }
+.status-opt:active { transform: scale(.99); }
+.cal-cell { transition: transform .2s var(--ease-spring), filter .18s ease, background-color .2s ease; }
+
+/* Плавное появление списков и карточек */
+.tx, .worker-row, .payroll-row, .brk-row, .cat-op, .history-row, .legend-btn, .cat-opt, .status-opt, .metric {
+  animation: itemIn .34s var(--ease-out) both;
+}
+.metric { animation-duration: .38s; }
+.metric:nth-child(2), .tx:nth-child(2), .worker-row:nth-child(2), .payroll-row:nth-child(2), .brk-row:nth-child(2), .cat-op:nth-child(2), .history-row:nth-child(2), .legend-btn:nth-child(2) { animation-delay: .03s; }
+.metric:nth-child(3), .tx:nth-child(3), .worker-row:nth-child(3), .payroll-row:nth-child(3), .brk-row:nth-child(3), .cat-op:nth-child(3), .history-row:nth-child(3), .legend-btn:nth-child(3) { animation-delay: .06s; }
+.metric:nth-child(4), .tx:nth-child(4), .worker-row:nth-child(4), .payroll-row:nth-child(4), .brk-row:nth-child(4), .cat-op:nth-child(4), .history-row:nth-child(4), .legend-btn:nth-child(4) { animation-delay: .09s; }
+.tx:nth-child(5), .brk-row:nth-child(5), .cat-op:nth-child(5), .history-row:nth-child(5) { animation-delay: .12s; }
+.tx:nth-child(6), .brk-row:nth-child(6), .cat-op:nth-child(6), .history-row:nth-child(6) { animation-delay: .15s; }
+
+.tx { transition: background-color .22s ease, transform .18s var(--ease-out); }
+.tx:active { transform: scale(.985); }
+.payroll-row, .brk-row, .history-row { transition: background-color .22s ease, transform .18s var(--ease-out); }
+.payroll-row:active, .brk-row:active, .history-row:active { transform: scale(.985); }
+
+/* Диаграммы */
+.tbar { transform-origin: bottom; animation: barGrow .65s var(--ease-out) both; }
+.brk-bar i { transform-origin: left center; animation: barFill .7s var(--ease-out) both; }
+.bal-area { animation: fadeIn .9s ease .2s both; }
+.bal-line { transition: stroke-dashoffset 1.1s var(--ease-out); will-change: stroke-dashoffset; }
+.bal-dot { transform-box: fill-box; transform-origin: center; animation: dotPop .45s var(--ease-spring) .7s both; }
+.donut-wrap svg { animation: donutIn .75s var(--ease-out) both; }
+
+/* Шторки, подтверждения и тосты */
+.sheet-backdrop { transition: opacity .34s ease; }
+.sheet { transition: transform .44s var(--ease-out), visibility 0s linear .44s; }
+.sheet.open { transition: transform .44s var(--ease-out), visibility 0s linear 0s; }
+.sheet.sheet-anim > * { animation: contentIn .34s var(--ease-out) both; }
+.daypart-box { animation: daypartIn .3s var(--ease-out) both; }
+.confirm-wrap { transition: opacity .28s ease; }
+.confirm-box { transform: scale(.94) translateY(10px); transition: transform .34s var(--ease-spring); }
+.confirm-wrap.open .confirm-box { transform: scale(1) translateY(0); }
+.toast { transition: opacity .28s ease, transform .38s var(--ease-spring); }
 
 /* ---------- Адаптив ---------- */
 @media (max-width: 360px) {

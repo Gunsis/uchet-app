@@ -5,7 +5,7 @@
    Чистый JavaScript без зависимостей. Данные — в localStorage.
    ============================================================ */
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const STORAGE_KEY = 'uchet.v1';
 const EXPENSE = 'expense';
 const INCOME = 'income';
@@ -477,11 +477,22 @@ function payrollForMonth(ym) {
    ============================================================ */
 
 const mediaDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+let themeAnimTimer = null;
 
 function applyTheme() {
   const pref = state.settings.theme || 'system';
   const dark = pref === 'dark' || (pref === 'system' && !!(mediaDark && mediaDark.matches));
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const next = dark ? 'dark' : 'light';
+  const prev = document.documentElement.dataset.theme;
+  if (prev && prev !== next) {
+    document.documentElement.classList.add('theme-transition');
+    if (themeAnimTimer) clearTimeout(themeAnimTimer);
+    themeAnimTimer = setTimeout(() => {
+      themeAnimTimer = null;
+      document.documentElement.classList.remove('theme-transition');
+    }, 430);
+  }
+  document.documentElement.dataset.theme = next;
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? '#0c0e16' : '#f4f5fb');
@@ -497,6 +508,7 @@ const confirmEl = document.getElementById('confirm');
 const toastEl = document.getElementById('toast');
 const importInput = document.getElementById('import-file');
 let sheetCloseTimer = null;
+let sheetAnimTimer = null;
 let toastTimer = null;
 let confirmState = null;
 let deferredPrompt = null;
@@ -536,11 +548,22 @@ function settleConfirm(value) {
 
 function openSheet(html, opts = {}) {
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
+  const wasOpen = sheetEl.classList.contains('open');
   sheetEl.innerHTML = html;
   sheetEl.scrollTop = 0;
   backdropEl.classList.add('open');
   document.body.classList.add('no-scroll');
-  if (!sheetEl.classList.contains('open')) {
+  if (wasOpen) {
+    if (sheetAnimTimer) clearTimeout(sheetAnimTimer);
+    sheetEl.classList.remove('sheet-anim');
+    void sheetEl.offsetWidth;
+    sheetEl.classList.add('sheet-anim');
+    sheetAnimTimer = setTimeout(() => {
+      sheetAnimTimer = null;
+      sheetEl.classList.remove('sheet-anim');
+    }, 390);
+  } else {
+    sheetEl.classList.remove('sheet-anim');
     requestAnimationFrame(() => sheetEl.classList.add('open'));
   }
   if (opts.focus) {
@@ -549,7 +572,7 @@ function openSheet(html, opts = {}) {
       if (el) {
         try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
       }
-    }, 360);
+    }, 460);
   }
 }
 
@@ -563,13 +586,15 @@ function closeSheet() {
   }
   statusForm = null;
   sheetEl.classList.remove('open');
+  sheetEl.classList.remove('sheet-anim');
+  if (sheetAnimTimer) { clearTimeout(sheetAnimTimer); sheetAnimTimer = null; }
   backdropEl.classList.remove('open');
   document.body.classList.remove('no-scroll');
   if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
   sheetCloseTimer = setTimeout(() => {
     sheetCloseTimer = null;
     if (!sheetEl.classList.contains('open')) sheetEl.innerHTML = '';
-  }, 380);
+  }, 480);
 }
 
 /* ============================================================
@@ -753,7 +778,7 @@ function buildDonut(items, total, centerLabel, size = 192, key = 'donut') {
     const pctText = pct > 0 && pct < 1 ? '&lt;1%' : Math.round(pct) + '%';
     const label = `${it.name}: ${money(it.value)}, ${pctText}`;
     segs.push(`<path class="donut-seg" d="${waveSegmentPath(a0, a1, seed, 0, 0, n)}" fill="url(#dg-${key}-${i})" stroke="url(#dg-${key}-${i})" data-donut-pick data-donut="${key}" data-cat-id="${esc(it.id)}" data-start="${a0.toFixed(6)}" data-end="${a1.toFixed(6)}" data-seed="${seed}" data-index="${i}" data-n="${n}" role="button" tabindex="0" aria-pressed="false" aria-label="${esc(label)}"><title>${esc(label)}</title></path>`);
-    hits.push(`<path class="donut-hit" d="${donutHitPath(a0, a1)}" data-donut-pick data-donut="${key}" data-cat-id="${esc(it.id)}" aria-hidden="true" tabindex="-1"></path>`);
+    hits.push(`<path class="donut-hit" d="${donutHitPath(a0, a1)}" data-donut-pick data-donut="${key}" data-cat-id="${esc(it.id)}" aria-hidden="true" tabindex="-1" focusable="false"></path>`);
   });
   const halos = n > 1
     ? `<g class="donut-halo-group" aria-hidden="true"><path class="donut-halo halo-a" fill="${items[0].color}" d="${waveHaloPath(0, 0)}"></path><path class="donut-halo halo-b" fill="${items[1].color}" d="${waveHaloPath(1, 0)}"></path></g>`
@@ -1566,6 +1591,24 @@ function renderFinance() {
       </section>
     </div>`;
   applyDonutSelection('finance');
+  animateBalanceLine(el);
+}
+
+/** Плавно прорисовывает линию графика накопления от начала к концу. */
+function animateBalanceLine(scope) {
+  const line = scope.querySelector('.bal-line');
+  if (!line || typeof line.getTotalLength !== 'function') return;
+  const len = Math.ceil(line.getTotalLength());
+  if (!len) return;
+  line.style.transition = 'none';
+  line.style.strokeDasharray = String(len);
+  line.style.strokeDashoffset = String(len);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      line.style.transition = '';
+      line.style.strokeDashoffset = '0';
+    });
+  });
 }
 
 /* ============================================================
@@ -1975,7 +2018,7 @@ function openTxSheet(opts = {}) {
     if (input) {
       try { input.focus({ preventScroll: true }); input.setSelectionRange(input.value.length, input.value.length); } catch (err) { /* ignore */ }
     }
-  }, 380);
+  }, 460);
 }
 
 function showTxError(msg) {
