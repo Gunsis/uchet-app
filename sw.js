@@ -1,12 +1,13 @@
 /* Service worker приложения «Учёт».
    Стратегия: сеть → кэш (network first). Когда есть интернет, всегда свежая версия;
    офлайн приложение открывается из кэша. При обновлении файлов увеличьте CACHE_VERSION. */
-const CACHE_VERSION = 'uchet-v1.5.0';
+const CACHE_VERSION = 'uchet-v1.6.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './kaspi.js',
   './manifest.webmanifest',
   './icons/favicon.svg',
   './icons/icon-192.png',
@@ -17,7 +18,9 @@ const ASSETS = [
   './fonts/inter-cyrillic-ext.woff2',
   './fonts/inter-cyrillic.woff2',
   './fonts/inter-latin-ext.woff2',
-  './fonts/inter-latin.woff2'
+  './fonts/inter-latin.woff2',
+  './vendor/pdf.min.mjs',
+  './vendor/pdf.worker.min.mjs'
 ];
 
 self.addEventListener('install', (event) => {

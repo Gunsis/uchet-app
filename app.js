@@ -5,7 +5,7 @@
    Чистый JavaScript без зависимостей. Данные — в localStorage.
    ============================================================ */
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const STORAGE_KEY = 'uchet.v1';
 const EXPENSE = 'expense';
 const INCOME = 'income';
@@ -328,6 +328,7 @@ function normalizeState(raw) {
       note: typeof t.note === 'string' ? t.note.slice(0, 200) : '',
       createdAt: Number.isFinite(Number(t.createdAt)) ? Number(t.createdAt) : 0,
       ...(t.demo ? { demo: true } : {}),
+      ...(typeof t.bankKey === 'string' && t.bankKey ? { bankKey: t.bankKey.slice(0, 300) } : {}),
     });
   }
 
@@ -729,6 +730,7 @@ const backdropEl = document.getElementById('sheet-backdrop');
 const confirmEl = document.getElementById('confirm');
 const toastEl = document.getElementById('toast');
 const importInput = document.getElementById('import-file');
+const kaspiInput = document.getElementById('kaspi-file');
 let sheetCloseTimer = null;
 let sheetAnimTimer = null;
 let toastTimer = null;
@@ -738,6 +740,7 @@ let lastAddedTxId = null;
 let lastAddedWorkerId = null;
 let lastAddedCategoryId = null;
 let balancePulse = false;
+let kaspiPreview = null;
 
 function showToast(msg) {
   if (!toastEl) return;
@@ -748,6 +751,14 @@ function showToast(msg) {
     toastEl.classList.remove('show');
     toastTimer = null;
   }, 2400);
+}
+
+function hideToast() {
+  if (toastEl) toastEl.classList.remove('show');
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
 }
 
 function confirmDialog(opts = {}) {
@@ -2153,6 +2164,11 @@ function renderSettings() {
           <span class="row-text"><span class="row-title">Импорт из файла</span><span class="row-sub">Восстановить данные из копии</span></span>
           <span class="row-chev">${icon('chevronRight')}</span>
         </button>
+        <button class="row-btn" type="button" data-action="import-kaspi">
+          <span class="row-ic violet">${icon('receipt')}</span>
+          <span class="row-text"><span class="row-title">Импорт выписки Kaspi</span><span class="row-sub">Заполнить операции из PDF Kaspi Gold</span></span>
+          <span class="row-chev">${icon('chevronRight')}</span>
+        </button>
         ${deferredPrompt ? `<button class="row-btn" type="button" data-action="install-app">
           <span class="row-ic violet">${icon('sparkles')}</span>
           <span class="row-text"><span class="row-title">Установить приложение</span><span class="row-sub">Добавить иконку на главный экран</span></span>
@@ -3512,6 +3528,136 @@ async function handleImportFile(file) {
   showToast('Данные восстановлены из копии');
 }
 
+function kaspiSelectedOps() {
+  if (!kaspiPreview) return [];
+  return kaspiPreview.ops.filter((op) => !op.already && !(kaspiPreview.skipInternal && op.internal));
+}
+
+function kaspiCounts(ops) {
+  let inc = 0;
+  let exp = 0;
+  for (const op of ops) {
+    if (op.type === INCOME) inc++;
+    else exp++;
+  }
+  return { inc, exp };
+}
+
+function updateKaspiPreview() {
+  if (!kaspiPreview) return;
+  const selected = kaspiSelectedOps();
+  const counts = kaspiCounts(selected);
+  const already = kaspiPreview.ops.filter((op) => op.already).length;
+  const internal = kaspiPreview.ops.filter((op) => op.internal).length;
+  const summary = sheetEl.querySelector('#kaspi-summary');
+  if (summary) {
+    summary.textContent = `К импорту: ${selected.length} (расходов ${counts.exp}, доходов ${counts.inc}).`
+      + (already ? ` Уже импортировано ранее: ${already}.` : '')
+      + (internal ? ` Внутренних переводов в выписке: ${internal}.` : '');
+  }
+  const list = sheetEl.querySelector('#kaspi-ops');
+  if (list) list.classList.toggle('skip-internal', kaspiPreview.skipInternal);
+  const btn = sheetEl.querySelector('#kaspi-import-go');
+  if (btn) {
+    btn.textContent = `Импортировать ${selected.length} ${plural(selected.length, 'операцию', 'операции', 'операций')}`;
+    btn.disabled = selected.length === 0;
+  }
+}
+
+function openKaspiPreview() {
+  if (!kaspiPreview) return;
+  const ops = kaspiPreview.ops;
+  const internalCount = ops.filter((op) => op.internal).length;
+  const rows = ops.map((op) => {
+    const cat = catById(op.categoryId);
+    const [yy, mm, dd] = op.date.split('-');
+    const meta = `${cat ? cat.name : 'Без категории'}${op.internal ? ' · внутренний перевод' : ''}${op.already ? ' · уже импортировано' : ''}`;
+    const sign = op.type === INCOME ? '+' : '−';
+    return `<div class="kaspi-op${op.internal ? ' internal' : ''}${op.already ? ' already' : ''}">
+      <span class="kaspi-op-date">${dd}.${mm}.${yy}</span>
+      <span class="kaspi-op-main">
+        <span class="kaspi-op-desc">${esc(op.description)}</span>
+        <span class="kaspi-op-meta">${esc(meta)}</span>
+      </span>
+      <span class="kaspi-op-amt ${op.type === INCOME ? 'income' : 'expense'}">${sign}${esc(fmtNum(op.amount))} ${esc(symbol())}</span>
+    </div>`;
+  }).join('');
+  openSheet(`
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h3>Импорт выписки Kaspi</h3>
+      <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">${icon('x')}</button>
+    </div>
+    <div class="card-sub">${esc(kaspiPreview.fileName)} · найдено ${ops.length} ${plural(ops.length, 'операция', 'операции', 'операций')}</div>
+    <div class="kaspi-summary" id="kaspi-summary"></div>
+    <label class="kaspi-skip">
+      <input type="checkbox" id="kaspi-skip-internal" ${kaspiPreview.skipInternal ? 'checked' : ''}>
+      <span>Не учитывать переводы между своими счетами${internalCount ? ` (${internalCount})` : ''}</span>
+    </label>
+    <div class="kaspi-ops${kaspiPreview.skipInternal ? ' skip-internal' : ''}" id="kaspi-ops">${rows}</div>
+    <div class="sheet-actions">
+      <button class="btn ghost" type="button" data-action="close-sheet">Отмена</button>
+      <button class="btn primary grow" type="button" id="kaspi-import-go" data-action="kaspi-import-go">Импортировать</button>
+    </div>
+    <div class="sheet-hint">Категории подставлены по названию операции — после импорта их можно изменить. Повторный импорт этого же файла не создаст дубли.</div>
+  `);
+  updateKaspiPreview();
+}
+
+async function handleKaspiFile(file) {
+  if (!file) return;
+  if (!window.KaspiImport) {
+    showToast('Модуль импорта Kaspi не загрузился');
+    return;
+  }
+  showToast('Читаю выписку Kaspi…');
+  let parsed;
+  try {
+    parsed = await window.KaspiImport.parsePdf(file);
+  } catch (err) {
+    showToast(err && err.message ? err.message : 'Не удалось прочитать PDF');
+    return;
+  }
+  const existing = new Set(state.transactions.map((t) => t.bankKey).filter(Boolean));
+  const occurrences = new Map();
+  const ops = parsed.ops.map((op) => {
+    const base = `kaspi:${op.date}|${op.type}|${op.amount.toFixed(2)}|${op.description.replace(/\s+/g, ' ').trim().toLowerCase()}`;
+    const n = (occurrences.get(base) || 0) + 1;
+    occurrences.set(base, n);
+    const key = `${base}#${n}`;
+    return { ...op, key, already: existing.has(key) };
+  });
+  kaspiPreview = { ops, fileName: file.name || 'выписка', skipInternal: true };
+  hideToast();
+  openKaspiPreview();
+}
+
+function importKaspiOps() {
+  if (!kaspiPreview) return;
+  const selected = kaspiSelectedOps();
+  if (!selected.length) return;
+  const started = Date.now();
+  selected.forEach((op, idx) => {
+    const categoryId = catById(op.categoryId) ? op.categoryId : (op.type === INCOME ? 'inc-other' : 'exp-other');
+    state.transactions.push({
+      id: uid('t-'),
+      type: op.type,
+      amount: op.amount,
+      categoryId,
+      date: op.date,
+      note: String(op.description || '').slice(0, 200),
+      createdAt: started + (selected.length - idx),
+      bankKey: op.key,
+    });
+  });
+  saveState();
+  kaspiPreview = null;
+  closeSheet();
+  renderAll();
+  const n = selected.length;
+  showToast(`Импортировано ${n} ${plural(n, 'операция', 'операции', 'операций')} из выписки Kaspi`);
+}
+
 async function installApp() {
   if (!deferredPrompt) { showToast('Установка недоступна в этом браузере'); return; }
   const promptEvent = deferredPrompt;
@@ -3779,6 +3925,12 @@ document.addEventListener('click', (e) => {
     case 'import':
       importInput.click();
       break;
+    case 'import-kaspi':
+      if (kaspiInput) kaspiInput.click();
+      break;
+    case 'kaspi-import-go':
+      importKaspiOps();
+      break;
     case 'demo-add':
       addDemoData();
       break;
@@ -3882,6 +4034,15 @@ document.addEventListener('change', (e) => {
     const file = t.files && t.files[0];
     t.value = '';
     handleImportFile(file);
+  } else if (t.id === 'kaspi-file') {
+    const file = t.files && t.files[0];
+    t.value = '';
+    handleKaspiFile(file);
+  } else if (t.id === 'kaspi-skip-internal') {
+    if (kaspiPreview) {
+      kaspiPreview.skipInternal = t.checked;
+      updateKaspiPreview();
+    }
   }
 });
 
