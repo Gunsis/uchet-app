@@ -5,7 +5,7 @@
    Чистый JavaScript без зависимостей. Данные — в localStorage.
    ============================================================ */
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const STORAGE_KEY = 'uchet.v1';
 const EXPENSE = 'expense';
 const INCOME = 'income';
@@ -319,16 +319,24 @@ function normalizeState(raw) {
       categoryId = type === INCOME ? 'inc-other' : 'exp-other';
     }
     const date = /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : todayStr();
+    const time = normalizeTime(t.time);
+    const origCurrency = CURRENCIES.some((c) => c.symbol === t.origCurrency) ? t.origCurrency : '';
+    const origAmount = Number(t.origAmount);
+    const rate = Number(t.rate);
     s.transactions.push({
       id,
       type,
       amount: Math.round(amount * 100) / 100,
       categoryId,
       date,
+      ...(time ? { time } : {}),
       note: typeof t.note === 'string' ? t.note.slice(0, 200) : '',
       createdAt: Number.isFinite(Number(t.createdAt)) ? Number(t.createdAt) : 0,
       ...(t.demo ? { demo: true } : {}),
       ...(typeof t.bankKey === 'string' && t.bankKey ? { bankKey: t.bankKey.slice(0, 300) } : {}),
+      ...(origCurrency && Number.isFinite(origAmount) && origAmount > 0 && Number.isFinite(rate) && rate > 0
+        ? { origCurrency, origAmount: Math.round(origAmount * 100) / 100, rate }
+        : {}),
     });
   }
 
@@ -409,6 +417,64 @@ let state = loadState();
 function symbol() { return state.settings.currency || '₸'; }
 function amt(t) { return Number(t.amount) || 0; }
 
+function nowTimeStr() {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function normalizeTime(v) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '').trim());
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return '';
+  return `${pad2(h)}:${pad2(min)}`;
+}
+
+/** Разбирает время, введённое вручную: 09:30, 9:30, 0930. Возвращает '' для пустого, null для неверного. */
+function parseTimeInput(value) {
+  let s = String(value == null ? '' : value).trim();
+  if (!s) return '';
+  s = s.replace(/[.,]/g, ':').replace(/\s+/g, '');
+  const colon = /^(\d{1,2}):(\d{1,2})(?::\d{1,2})?$/.exec(s);
+  if (colon) {
+    const h = Number(colon[1]);
+    const m = Number(colon[2]);
+    return h <= 23 && m <= 59 ? `${pad2(h)}:${pad2(m)}` : null;
+  }
+  if (/^\d{1,4}$/.test(s)) {
+    let h;
+    let m;
+    if (s.length <= 2) {
+      h = Number(s);
+      m = 0;
+    } else if (s.length === 3) {
+      h = Number(s.slice(0, 1));
+      m = Number(s.slice(1));
+    } else {
+      h = Number(s.slice(0, 2));
+      m = Number(s.slice(2));
+    }
+    return h <= 23 && m <= 59 ? `${pad2(h)}:${pad2(m)}` : null;
+  }
+  return null;
+}
+
+function txTime(t) { return normalizeTime(t && t.time); }
+
+function currencyBySymbol(sym) { return CURRENCIES.find((c) => c.symbol === sym) || null; }
+
+function txAmountParts(t) {
+  const base = symbol();
+  const orig = CURRENCIES.some((c) => c.symbol === t.origCurrency) ? t.origCurrency : '';
+  const origAmount = Number(t.origAmount);
+  const rate = Number(t.rate);
+  if (orig && orig !== base && Number.isFinite(origAmount) && origAmount > 0 && Number.isFinite(rate) && rate > 0) {
+    return { amount: round2(origAmount), cur: orig, converted: true };
+  }
+  return { amount: amt(t), cur: base, converted: false };
+}
+
 function fmtNum(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100;
   const isInt = Math.abs(v - Math.round(v)) < 1e-9;
@@ -444,10 +510,56 @@ function catForTx(tx) {
     || { id: 'unknown', name: 'Без категории', icon: 'tag', color: '#64748b', type: tx.type };
 }
 
+/** Нормализованный «продавец» из описания банковской операции. */
+function merchantKeyFromText(text) {
+  return String(text || '').toLowerCase().replace(/ё/g, 'е').replace(/[«»"'`]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/** Ключ продавца только для операций из выписки: у них есть bankKey. */
+function txMerchantKey(t) {
+  return t && t.bankKey ? merchantKeyFromText(t.note) : '';
+}
+
+/** Другие операции из выписки с тем же описанием и тем же типом. */
+function merchantSiblings(tx) {
+  const key = txMerchantKey(tx);
+  if (!key) return [];
+  return state.transactions.filter((t) => t.id !== tx.id && t.type === tx.type && txMerchantKey(t) === key);
+}
+
+/** Категория, которую пользователь уже назначал такому же продавцу (чаще всего, при равенстве — свежая). */
+function merchantKnownCategory(type, key) {
+  if (!key) return '';
+  const counts = new Map();
+  const latest = new Map();
+  for (const t of state.transactions) {
+    if (t.type !== type || txMerchantKey(t) !== key) continue;
+    const cat = catById(t.categoryId);
+    if (!cat || cat.type !== type) continue;
+    counts.set(cat.id, (counts.get(cat.id) || 0) + 1);
+    const at = Number(t.createdAt) || 0;
+    if (at >= (latest.get(cat.id) || -Infinity)) latest.set(cat.id, at);
+  }
+  let best = '';
+  let bestCount = -1;
+  let bestAt = -Infinity;
+  for (const [id, n] of counts) {
+    const at = latest.get(id) || 0;
+    if (n > bestCount || (n === bestCount && at > bestAt)) {
+      best = id;
+      bestCount = n;
+      bestAt = at;
+    }
+  }
+  return best;
+}
+
 function txForMonth(ym) { return state.transactions.filter((t) => t.date.slice(0, 7) === ym); }
 function sumTx(list, type) { return list.filter((t) => t.type === type).reduce((s, t) => s + amt(t), 0); }
 function sortTxDesc(list) {
-  return list.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  return list.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))
+    || txTime(b).localeCompare(txTime(a))
+    || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
 }
 function groupByDate(list) {
   const map = new Map();
@@ -914,13 +1026,21 @@ function txRowHtml(t) {
   const c = catForTx(t);
   const isIncome = t.type === INCOME;
   const note = String(t.note || '').trim();
+  const time = txTime(t);
+  const shown = txAmountParts(t);
+  const subParts = [];
+  if (time) subParts.push(`<span class="tx-time">${esc(time)}</span>`);
+  if (note) subParts.push(`<span class="tx-note">${esc(note)}</span>`);
   return `<button class="tx${t.id === lastAddedTxId ? ' newly-added' : ''}" type="button" data-action="edit-tx" data-id="${esc(t.id)}">
     <span class="tx-ic" style="background:${hexToRgba(c.color, .16)};color:${c.color}">${icon(categoryIconName(c.icon))}</span>
     <span class="tx-body">
       <span class="tx-title">${esc(c.name)}</span>
-      ${note ? `<span class="tx-note">${esc(note)}</span>` : ''}
+      ${subParts.length ? `<span class="tx-meta">${subParts.join('')}</span>` : ''}
     </span>
-    <span class="tx-amt ${isIncome ? 'income' : ''}">${isIncome ? '+' : '−'}${fmtNum(amt(t))} ${esc(symbol())}</span>
+    <span class="tx-amt-wrap">
+      <span class="tx-amt ${isIncome ? 'income' : ''}">${isIncome ? '+' : '−'}${fmtNum(shown.amount)} ${esc(shown.cur)}</span>
+      ${shown.converted ? `<span class="tx-base">≈ ${fmtNum(amt(t))} ${esc(symbol())}</span>` : ''}
+    </span>
   </button>`;
 }
 
@@ -1206,13 +1326,20 @@ function openCategoryOpsSheet(which, catId) {
   const sorted = sortTxDesc(list);
   const total = round2(sorted.reduce((s, t) => s + amt(t), 0));
   const typeLabel = type === INCOME ? 'Доходы' : 'Расходы';
-  const rows = sorted.map((t) => `<button class="cat-op" type="button" data-action="edit-tx" data-id="${esc(t.id)}" aria-label="Изменить операцию: ${esc(dateTitle(t.date))}, ${esc(money(amt(t)))}">
+  const rows = sorted.map((t) => {
+    const time = txTime(t);
+    const shown = txAmountParts(t);
+    return `<button class="cat-op" type="button" data-action="edit-tx" data-id="${esc(t.id)}" aria-label="Изменить операцию: ${esc(dateTitle(t.date))}${time ? `, ${esc(time)}` : ''}, ${esc(money(amt(t)))}">
       <span class="cat-op-main">
-        <span class="cat-op-date">${esc(dateTitle(t.date))}</span>
+        <span class="cat-op-date">${esc(dateTitle(t.date))}${time ? ` · ${esc(time)}` : ''}</span>
         <span class="cat-op-note">${esc(t.note || 'Без комментария')}</span>
       </span>
-      <span class="tx-amt ${t.type === INCOME ? 'income' : ''}">${t.type === INCOME ? '+' : '−'}${fmtNum(amt(t))} ${esc(symbol())}</span>
-    </button>`).join('');
+      <span class="tx-amt-wrap">
+        <span class="tx-amt ${t.type === INCOME ? 'income' : ''}">${t.type === INCOME ? '+' : '−'}${fmtNum(shown.amount)} ${esc(shown.cur)}</span>
+        ${shown.converted ? `<span class="tx-base">≈ ${fmtNum(amt(t))} ${esc(symbol())}</span>` : ''}
+      </span>
+    </button>`;
+  }).join('');
   openSheet(`
     <div class="sheet-grip"></div>
     <div class="sheet-head">
@@ -2316,6 +2443,10 @@ function renderTxSheet() {
   const title = isEdit ? 'Редактировать операцию' : (isIncome ? 'Новый доход' : 'Новый расход');
   const today = todayStr();
   const yest = addDaysStr(today, -1);
+  const baseCur = symbol();
+  const cur = currencyBySymbol(f.currency) ? f.currency : baseCur;
+  const editingTx = isEdit ? state.transactions.find((t) => t.id === f.editingId) : null;
+  const sameCount = editingTx ? merchantSiblings(editingTx).length : 0;
   openSheet(`
     <div class="sheet-grip"></div>
     <div class="sheet-head">
@@ -2329,17 +2460,36 @@ function renderTxSheet() {
     <label class="field-label" for="tx-amount">Сумма</label>
     <div class="amount-box" id="tx-amount-box">
       <input id="tx-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(f.amount)}" aria-label="Сумма">
-      <span class="amount-cur">${esc(symbol())}</span>
+      <span class="amount-cur" id="tx-amount-cur">${esc(cur)}</span>
     </div>
     <div class="field-error" id="tx-error" hidden></div>
+    <label class="field-label" for="tx-currency">Валюта</label>
+    <select id="tx-currency" class="input select-input" aria-label="Валюта операции">
+      ${CURRENCIES.map((c) => `<option value="${esc(c.symbol)}" ${c.symbol === cur ? 'selected' : ''}>${esc(c.symbol)} — ${esc(c.code)}</option>`).join('')}
+    </select>
+    <div class="rate-box" id="tx-rate-box" ${cur === baseCur ? 'hidden' : ''}>
+      <label class="field-label" for="tx-rate" id="tx-rate-label">Курс к ${esc(baseCur)}</label>
+      <div class="rate-row">
+        <span id="tx-rate-from">1 ${esc(cur)} =</span>
+        <input id="tx-rate" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(f.rate || '')}" aria-label="Курс валюты">
+        <span id="tx-rate-to">${esc(baseCur)}</span>
+      </div>
+      <div class="card-note" id="tx-base-preview"></div>
+    </div>
     <div class="field-label">Категория</div>
     <div class="cat-grid" id="tx-cats">${renderTxCats()}</div>
-    <label class="field-label" for="tx-date">Дата</label>
-    <div class="date-quick-row">
+    ${sameCount ? `<div class="card-note" style="margin-top:6px">Таких же операций из выписки: ещё ${sameCount}. При смене категории она применится ко всем.</div>` : ''}
+    <label class="field-label" for="tx-date">Дата и время</label>
+    <div class="datetime-row">
       <input type="date" id="tx-date" class="input" value="${esc(f.date)}">
+      <input id="tx-time" class="input time-input" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="ЧЧ:ММ" value="${esc(f.time || '')}" aria-label="Время в 24-часовом формате, часы и минуты">
+    </div>
+    <div class="date-presets">
       <button class="chip ${f.date === today ? 'active' : ''}" type="button" data-action="tx-date-chip" data-date="${today}">Сегодня</button>
       <button class="chip ${f.date === yest ? 'active' : ''}" type="button" data-action="tx-date-chip" data-date="${yest}">Вчера</button>
+      <button class="chip" type="button" data-action="tx-time-now">Сейчас</button>
     </div>
+    <div class="card-note" style="margin-top:6px">Время в 24-часовом формате (ЧЧ:ММ). Если не указано, подставится текущее.</div>
     <label class="field-label" for="tx-note">Комментарий</label>
     <input type="text" id="tx-note" class="input" maxlength="200" placeholder="Необязательно" value="${esc(f.note)}" autocomplete="off">
     <div class="sheet-actions">
@@ -2347,6 +2497,7 @@ function renderTxSheet() {
       <button class="btn primary grow" type="button" data-action="save-tx">${isEdit ? 'Сохранить' : 'Добавить'}</button>
     </div>
   `);
+  updateTxCurrencyUI();
 }
 
 function openTxSheet(opts = {}) {
@@ -2354,11 +2505,16 @@ function openTxSheet(opts = {}) {
   if (opts.id && !editing) return;
   let type = editing ? editing.type : (opts.type === INCOME ? INCOME : EXPENSE);
   if (editing) {
+    const baseCur = symbol();
+    const origOk = currencyBySymbol(editing.origCurrency) && Number(editing.origAmount) > 0 && Number(editing.rate) > 0 && editing.origCurrency !== baseCur;
     txForm = {
       editingId: editing.id,
       type,
-      amount: String(editing.amount).replace('.', ','),
+      amount: String(origOk ? editing.origAmount : editing.amount).replace('.', ','),
       date: editing.date,
+      time: normalizeTime(editing.time),
+      currency: origOk ? editing.origCurrency : baseCur,
+      rate: origOk ? String(editing.rate).replace('.', ',') : '',
       note: editing.note || '',
       selectedCat: editing.categoryId,
     };
@@ -2366,7 +2522,7 @@ function openTxSheet(opts = {}) {
     const cats = state.categories.filter((c) => c.type === type);
     let sel = lastCat[type];
     if (!cats.some((c) => c.id === sel)) sel = cats[0] ? cats[0].id : null;
-    txForm = { editingId: null, type, amount: '', date: opts.date || todayStr(), note: '', selectedCat: sel };
+    txForm = { editingId: null, type, amount: '', date: opts.date || todayStr(), time: nowTimeStr(), currency: symbol(), rate: '', note: '', selectedCat: sel };
   }
   renderTxSheet();
   setTimeout(() => {
@@ -2377,19 +2533,53 @@ function openTxSheet(opts = {}) {
   }, 460);
 }
 
-function showTxError(msg) {
+function updateTxCurrencyUI() {
+  if (!txForm) return;
+  const baseCur = symbol();
+  const cur = currencyBySymbol(txForm.currency) ? txForm.currency : baseCur;
+  const curEl = sheetEl.querySelector('#tx-amount-cur');
+  if (curEl) curEl.textContent = cur;
+  const box = sheetEl.querySelector('#tx-rate-box');
+  const foreign = cur !== baseCur;
+  if (box) box.hidden = !foreign;
+  if (!foreign) return;
+  const fromEl = sheetEl.querySelector('#tx-rate-from');
+  if (fromEl) fromEl.textContent = `1 ${cur} =`;
+  const toEl = sheetEl.querySelector('#tx-rate-to');
+  if (toEl) toEl.textContent = baseCur;
+  const label = sheetEl.querySelector('#tx-rate-label');
+  if (label) label.textContent = `Курс к ${baseCur}`;
+  const prev = sheetEl.querySelector('#tx-base-preview');
+  if (prev) {
+    const amount = parseAmountInput(txForm.amount || '');
+    const rate = parseAmountInput(txForm.rate || '');
+    prev.textContent = amount > 0 && rate > 0
+      ? `Итого в ${baseCur}: ${fmtNum(Math.round(amount * rate * 100) / 100)} ${baseCur}`
+      : `Укажите курс: 1 ${cur} = ? ${baseCur}`;
+  }
+}
+
+function showTxError(msg, focusSel = '#tx-amount') {
   const err = sheetEl.querySelector('#tx-error');
   const box = sheetEl.querySelector('#tx-amount-box');
-  const input = sheetEl.querySelector('#tx-amount');
+  const rateEl = sheetEl.querySelector('#tx-rate');
+  const timeEl = sheetEl.querySelector('#tx-time');
+  const input = sheetEl.querySelector(focusSel);
   if (err) { err.textContent = msg; err.hidden = false; }
-  if (box) box.classList.add('invalid');
+  if (box) box.classList.toggle('invalid', focusSel === '#tx-amount');
+  if (rateEl) rateEl.classList.toggle('invalid', focusSel === '#tx-rate');
+  if (timeEl) timeEl.classList.toggle('invalid', focusSel === '#tx-time');
   if (input) input.focus();
 }
 function hideTxError() {
   const err = sheetEl.querySelector('#tx-error');
   const box = sheetEl.querySelector('#tx-amount-box');
+  const rateEl = sheetEl.querySelector('#tx-rate');
+  const timeEl = sheetEl.querySelector('#tx-time');
   if (err) { err.hidden = true; err.textContent = ''; }
   if (box) box.classList.remove('invalid');
+  if (rateEl) rateEl.classList.remove('invalid');
+  if (timeEl) timeEl.classList.remove('invalid');
 }
 
 function setTxType(type) {
@@ -2415,30 +2605,77 @@ function syncDateChips() {
 
 function saveTx() {
   if (!txForm) return;
-  const amount = parseAmountInput(txForm.amount);
-  if (!(amount > 0)) { showTxError('Введите сумму больше нуля'); return; }
-  if (amount > 1e12) { showTxError('Слишком большая сумма'); return; }
+  const baseCur = symbol();
+  const cur = currencyBySymbol(txForm.currency) ? txForm.currency : baseCur;
+  const entered = parseAmountInput(txForm.amount);
+  if (!(entered > 0)) { showTxError('Введите сумму больше нуля'); return; }
+  let rate = 1;
+  if (cur !== baseCur) {
+    rate = parseAmountInput(txForm.rate);
+    if (!(rate > 0)) { showTxError(`Введите курс: 1 ${cur} = ? ${baseCur}`, '#tx-rate'); return; }
+    if (rate > 1e9) { showTxError('Слишком большой курс', '#tx-rate'); return; }
+  }
+  const amount = round2(cur === baseCur ? entered : entered * rate);
+  if (entered > 1e12 || amount > 1e12) { showTxError('Слишком большая сумма', cur === baseCur ? '#tx-amount' : '#tx-rate'); return; }
   const cats = state.categories.filter((c) => c.type === txForm.type);
   let catId = txForm.selectedCat;
   if (!cats.some((c) => c.id === catId)) catId = cats[0] ? cats[0].id : null;
   if (!catId) { showTxError('Выберите категорию'); return; }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(txForm.date) ? txForm.date : todayStr();
-  const note = String(txForm.note || '').trim().slice(0, 200);
   const isEdit = !!txForm.editingId;
+  const rawTime = String(txForm.time || '').trim();
+  const parsedTime = rawTime ? parseTimeInput(rawTime) : '';
+  if (parsedTime === null) {
+    showTxError('Введите время в формате ЧЧ:ММ, например 09:30', '#tx-time');
+    return;
+  }
+  const time = parsedTime || (!isEdit ? nowTimeStr() : '');
+  const note = String(txForm.note || '').trim().slice(0, 200);
   const wasIncome = txForm.type === INCOME;
+  const foreign = cur !== baseCur;
   let savedTxId;
+  let groupUpdated = 0;
   if (isEdit) {
     const tx = state.transactions.find((t) => t.id === txForm.editingId);
     if (!tx) { closeSheet(); return; }
+    const oldType = tx.type;
+    const oldCategoryId = tx.categoryId;
+    const oldMerchantKey = txMerchantKey(tx);
     tx.type = txForm.type;
     tx.amount = amount;
     tx.categoryId = catId;
     tx.date = date;
+    if (time) tx.time = time; else delete tx.time;
     tx.note = note;
+    delete tx.origAmount;
+    delete tx.origCurrency;
+    delete tx.rate;
+    if (foreign) {
+      tx.origAmount = round2(entered);
+      tx.origCurrency = cur;
+      tx.rate = rate;
+    }
+    if (catId !== oldCategoryId && oldType === tx.type && oldMerchantKey) {
+      for (const other of state.transactions) {
+        if (other.id === tx.id || other.type !== oldType || txMerchantKey(other) !== oldMerchantKey) continue;
+        other.categoryId = catId;
+        groupUpdated += 1;
+      }
+    }
     savedTxId = tx.id;
   } else {
     savedTxId = uid('t-');
-    state.transactions.push({ id: savedTxId, type: txForm.type, amount, categoryId: catId, date, note, createdAt: Date.now() });
+    state.transactions.push({
+      id: savedTxId,
+      type: txForm.type,
+      amount,
+      categoryId: catId,
+      date,
+      ...(time ? { time } : {}),
+      note,
+      createdAt: Date.now(),
+      ...(foreign ? { origAmount: round2(entered), origCurrency: cur, rate } : {}),
+    });
   }
   lastAddedTxId = savedTxId;
   balancePulse = true;
@@ -2447,7 +2684,11 @@ function saveTx() {
   saveState();
   closeSheet();
   renderAll();
-  showToast(isEdit ? 'Изменения сохранены' : (wasIncome ? 'Доход добавлен' : 'Расход добавлен'));
+  if (isEdit && groupUpdated > 0) {
+    showToast(`Категория применена ко всем таким операциям (${groupUpdated + 1})`);
+  } else {
+    showToast(isEdit ? 'Изменения сохранены' : (wasIncome ? 'Доход добавлен' : 'Расход добавлен'));
+  }
 }
 
 async function deleteTx() {
@@ -3352,7 +3593,9 @@ function buildXlsxBlob(sheets) {
 /** Отдельный отчёт: только доходы и расходы. */
 function buildFinanceSheets() {
   const curSym = symbol();
-  const txSorted = state.transactions.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+  const txSorted = state.transactions.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))
+    || txTime(a).localeCompare(txTime(b))
+    || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
   const incomeTotal = Math.round(sumTx(state.transactions, INCOME) * 100) / 100;
   const expenseTotal = Math.round(sumTx(state.transactions, EXPENSE) * 100) / 100;
   const txRows = txSorted.map((t) => {
@@ -3543,43 +3786,109 @@ function kaspiCounts(ops) {
   return { inc, exp };
 }
 
+/** Частые операции выписки (2+ раза) — для них удобно выбрать категорию сразу. */
+function kaspiFrequentGroups() {
+  if (!kaspiPreview) return [];
+  const groups = new Map();
+  for (const op of kaspiSelectedOps()) {
+    const key = merchantKeyFromText(op.description);
+    if (!key) continue;
+    const groupKey = `${op.type}|${key}`;
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, { key, type: op.type, label: String(op.description || ''), ops: [] });
+    }
+    groups.get(groupKey).ops.push(op);
+  }
+  return [...groups.values()]
+    .filter((g) => g.ops.length >= 2)
+    .sort((a, b) => b.ops.length - a.ops.length || a.label.localeCompare(b.label));
+}
+
+function renderKaspiGroups() {
+  if (!kaspiPreview) return;
+  const host = sheetEl.querySelector('#kaspi-groups');
+  const block = sheetEl.querySelector('#kaspi-groups-block');
+  if (!host || !block) return;
+  const groups = kaspiFrequentGroups();
+  kaspiPreview.groups = groups;
+  block.hidden = groups.length === 0;
+  const sig = groups.map((g) => `${g.type}|${g.key}|${g.ops.length}`).join('\n');
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  host.innerHTML = groups.map((g, idx) => {
+    const cats = state.categories.filter((c) => c.type === g.type);
+    let catId = g.ops[0] ? g.ops[0].categoryId : '';
+    if (!cats.some((c) => c.id === catId)) catId = cats[0] ? cats[0].id : '';
+    g.categoryId = catId;
+    return `<div class="kaspi-group">
+      <div class="kaspi-group-info">
+        <span class="kaspi-group-name">${esc(g.label)}</span>
+        <span class="kaspi-group-count">${g.ops.length} ${plural(g.ops.length, 'операция', 'операции', 'операций')}</span>
+      </div>
+      <select id="kaspi-group-cat-${idx}" class="input select-input kaspi-group-cat" data-kaspi-group="${idx}" aria-label="Категория для «${esc(g.label)}»">
+        ${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+      </select>
+    </div>`;
+  }).join('');
+}
+
+function refreshKaspiOpMeta() {
+  if (!kaspiPreview) return;
+  kaspiPreview.ops.forEach((op, idx) => {
+    const el = sheetEl.querySelector(`[data-op-meta="${idx}"]`);
+    if (!el) return;
+    const cat = catById(op.categoryId);
+    el.textContent = `${cat ? cat.name : 'Без категории'}${op.internal ? ' · внутренний перевод' : ''}${op.already ? ' · уже импортировано' : ''}`;
+  });
+}
+
 function updateKaspiPreview() {
   if (!kaspiPreview) return;
   const selected = kaspiSelectedOps();
   const counts = kaspiCounts(selected);
   const already = kaspiPreview.ops.filter((op) => op.already).length;
   const internal = kaspiPreview.ops.filter((op) => op.internal).length;
+  const baseCur = symbol();
+  const foreignBase = baseCur !== '₸';
+  const rate = parseAmountInput(kaspiPreview.rate || '');
+  const rateOk = !foreignBase || rate > 0;
   const summary = sheetEl.querySelector('#kaspi-summary');
   if (summary) {
     summary.textContent = `К импорту: ${selected.length} (расходов ${counts.exp}, доходов ${counts.inc}).`
       + (already ? ` Уже импортировано ранее: ${already}.` : '')
-      + (internal ? ` Внутренних переводов в выписке: ${internal}.` : '');
+      + (internal ? ` Внутренних переводов в выписке: ${internal}.` : '')
+      + (foreignBase ? ` Курс: 1 ₸ = ${rateOk ? fmtNum(rate) : '?'} ${baseCur}.` : '');
   }
   const list = sheetEl.querySelector('#kaspi-ops');
   if (list) list.classList.toggle('skip-internal', kaspiPreview.skipInternal);
   const btn = sheetEl.querySelector('#kaspi-import-go');
   if (btn) {
-    btn.textContent = `Импортировать ${selected.length} ${plural(selected.length, 'операцию', 'операции', 'операций')}`;
-    btn.disabled = selected.length === 0;
+    btn.textContent = !rateOk
+      ? 'Укажите курс'
+      : `Импортировать ${selected.length} ${plural(selected.length, 'операцию', 'операции', 'операций')}`;
+    btn.disabled = selected.length === 0 || !rateOk;
   }
+  renderKaspiGroups();
 }
 
 function openKaspiPreview() {
   if (!kaspiPreview) return;
   const ops = kaspiPreview.ops;
   const internalCount = ops.filter((op) => op.internal).length;
-  const rows = ops.map((op) => {
+  const baseCur = symbol();
+  const foreignBase = baseCur !== '₸';
+  const rows = ops.map((op, idx) => {
     const cat = catById(op.categoryId);
     const [yy, mm, dd] = op.date.split('-');
     const meta = `${cat ? cat.name : 'Без категории'}${op.internal ? ' · внутренний перевод' : ''}${op.already ? ' · уже импортировано' : ''}`;
     const sign = op.type === INCOME ? '+' : '−';
-    return `<div class="kaspi-op${op.internal ? ' internal' : ''}${op.already ? ' already' : ''}">
+    return `<div class="kaspi-op${op.internal ? ' internal' : ''}${op.already ? ' already' : ''}" data-op-index="${idx}">
       <span class="kaspi-op-date">${dd}.${mm}.${yy}</span>
       <span class="kaspi-op-main">
         <span class="kaspi-op-desc">${esc(op.description)}</span>
-        <span class="kaspi-op-meta">${esc(meta)}</span>
+        <span class="kaspi-op-meta" data-op-meta="${idx}">${esc(meta)}</span>
       </span>
-      <span class="kaspi-op-amt ${op.type === INCOME ? 'income' : 'expense'}">${sign}${esc(fmtNum(op.amount))} ${esc(symbol())}</span>
+      <span class="kaspi-op-amt ${op.type === INCOME ? 'income' : 'expense'}">${sign}${esc(fmtNum(op.amount))} ₸</span>
     </div>`;
   }).join('');
   openSheet(`
@@ -3590,16 +3899,25 @@ function openKaspiPreview() {
     </div>
     <div class="card-sub">${esc(kaspiPreview.fileName)} · найдено ${ops.length} ${plural(ops.length, 'операция', 'операции', 'операций')}</div>
     <div class="kaspi-summary" id="kaspi-summary"></div>
+    ${foreignBase ? `<div class="kaspi-rate-row">
+      <span>Курс: 1 ₸ =</span>
+      <input id="kaspi-rate" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(kaspiPreview.rate || '')}" aria-label="Курс тенге к основной валюте">
+      <span>${esc(baseCur)}</span>
+    </div>` : ''}
     <label class="kaspi-skip">
       <input type="checkbox" id="kaspi-skip-internal" ${kaspiPreview.skipInternal ? 'checked' : ''}>
       <span>Не учитывать переводы между своими счетами${internalCount ? ` (${internalCount})` : ''}</span>
     </label>
+    <div class="kaspi-groups-block" id="kaspi-groups-block" hidden>
+      <div class="field-label">Частые операции — выберите категорию</div>
+      <div class="kaspi-groups" id="kaspi-groups"></div>
+    </div>
     <div class="kaspi-ops${kaspiPreview.skipInternal ? ' skip-internal' : ''}" id="kaspi-ops">${rows}</div>
     <div class="sheet-actions">
       <button class="btn ghost" type="button" data-action="close-sheet">Отмена</button>
       <button class="btn primary grow" type="button" id="kaspi-import-go" data-action="kaspi-import-go">Импортировать</button>
     </div>
-    <div class="sheet-hint">Категории подставлены по названию операции — после импорта их можно изменить. Повторный импорт этого же файла не создаст дубли.</div>
+    <div class="sheet-hint">Категории подставлены по названию операции и по вашим прошлым операциям; частым продавцам можно назначить категорию здесь. Повторный импорт этого же файла не создаст дубли.</div>
   `);
   updateKaspiPreview();
 }
@@ -3625,9 +3943,10 @@ async function handleKaspiFile(file) {
     const n = (occurrences.get(base) || 0) + 1;
     occurrences.set(base, n);
     const key = `${base}#${n}`;
-    return { ...op, key, already: existing.has(key) };
+    const known = merchantKnownCategory(op.type, merchantKeyFromText(op.description));
+    return { ...op, ...(known ? { categoryId: known } : {}), key, already: existing.has(key) };
   });
-  kaspiPreview = { ops, fileName: file.name || 'выписка', skipInternal: true };
+  kaspiPreview = { ops, fileName: file.name || 'выписка', skipInternal: true, rate: symbol() === '₸' ? '1' : '' };
   hideToast();
   openKaspiPreview();
 }
@@ -3636,18 +3955,23 @@ function importKaspiOps() {
   if (!kaspiPreview) return;
   const selected = kaspiSelectedOps();
   if (!selected.length) return;
+  const baseCur = symbol();
+  const foreignBase = baseCur !== '₸';
+  const rate = foreignBase ? parseAmountInput(kaspiPreview.rate) : 1;
+  if (!(rate > 0)) { showToast('Укажите курс тенге к основной валюте'); return; }
   const started = Date.now();
   selected.forEach((op, idx) => {
     const categoryId = catById(op.categoryId) ? op.categoryId : (op.type === INCOME ? 'inc-other' : 'exp-other');
     state.transactions.push({
       id: uid('t-'),
       type: op.type,
-      amount: op.amount,
+      amount: round2(op.amount * rate),
       categoryId,
       date: op.date,
       note: String(op.description || '').slice(0, 200),
       createdAt: started + (selected.length - idx),
       bankKey: op.key,
+      ...(foreignBase ? { origAmount: op.amount, origCurrency: '₸', rate } : {}),
     });
   });
   saveState();
@@ -3734,6 +4058,13 @@ document.addEventListener('click', (e) => {
       if (txForm) {
         txForm.date = el.dataset.date;
         syncDateChips();
+      }
+      break;
+    case 'tx-time-now':
+      if (txForm) {
+        txForm.time = nowTimeStr();
+        const timeInput = sheetEl.querySelector('#tx-time');
+        if (timeInput) timeInput.value = txForm.time;
       }
       break;
     case 'save-tx':
@@ -3978,6 +4309,28 @@ document.addEventListener('input', (e) => {
     if (t.value !== clean) t.value = clean;
     txForm.amount = clean;
     hideTxError();
+    updateTxCurrencyUI();
+  } else if (t.id === 'tx-rate' && txForm) {
+    const clean = String(t.value || '').replace(/[^\d.,\s]/g, '');
+    if (t.value !== clean) t.value = clean;
+    txForm.rate = clean;
+    t.classList.remove('invalid');
+    const err = sheetEl.querySelector('#tx-error');
+    if (err) err.hidden = true;
+    updateTxCurrencyUI();
+  } else if (t.id === 'tx-time' && txForm) {
+    const clean = String(t.value || '').replace(/[^\d:.,\s]/g, '');
+    if (t.value !== clean) t.value = clean;
+    txForm.time = clean;
+    t.classList.remove('invalid');
+    const err = sheetEl.querySelector('#tx-error');
+    if (err) err.hidden = true;
+  } else if (t.id === 'kaspi-rate' && kaspiPreview) {
+    const clean = String(t.value || '').replace(/[^\d.,\s]/g, '');
+    if (t.value !== clean) t.value = clean;
+    kaspiPreview.rate = clean;
+    t.classList.remove('invalid');
+    updateKaspiPreview();
   } else if (t.id === 'tx-note' && txForm) {
     txForm.note = t.value;
   } else if (t.id === 'tx-date' && txForm) {
@@ -4013,6 +4366,21 @@ document.addEventListener('change', (e) => {
   } else if (t.id === 'tx-date' && txForm) {
     txForm.date = t.value || todayStr();
     syncDateChips();
+  } else if (t.id === 'tx-time' && txForm) {
+    const parsed = parseTimeInput(t.value);
+    if (parsed === null) {
+      txForm.time = String(t.value || '').trim();
+      t.classList.add('invalid');
+      showTxError('Введите время в формате ЧЧ:ММ, например 09:30', '#tx-time');
+    } else {
+      t.value = parsed;
+      txForm.time = parsed;
+      hideTxError();
+    }
+  } else if (t.id === 'tx-currency' && txForm) {
+    if (currencyBySymbol(t.value)) txForm.currency = t.value;
+    hideTxError();
+    updateTxCurrencyUI();
   } else if (t.id === 'finance-from' || t.id === 'finance-to') {
     const v = t.value;
     if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) {
@@ -4042,6 +4410,14 @@ document.addEventListener('change', (e) => {
     if (kaspiPreview) {
       kaspiPreview.skipInternal = t.checked;
       updateKaspiPreview();
+    }
+  } else if (t.dataset && t.dataset.kaspiGroup !== undefined && kaspiPreview) {
+    const group = (kaspiPreview.groups || [])[Number(t.dataset.kaspiGroup)];
+    const cat = catById(t.value);
+    if (group && cat && cat.type === group.type) {
+      for (const op of group.ops) op.categoryId = t.value;
+      group.categoryId = t.value;
+      refreshKaspiOpMeta();
     }
   }
 });

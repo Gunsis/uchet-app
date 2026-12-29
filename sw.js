@@ -1,7 +1,7 @@
 /* Service worker приложения «Учёт».
    Стратегия: сеть → кэш (network first). Когда есть интернет, всегда свежая версия;
    офлайн приложение открывается из кэша. При обновлении файлов увеличьте CACHE_VERSION. */
-const CACHE_VERSION = 'uchet-v1.6.0';
+const CACHE_VERSION = 'uchet-v1.7.0';
 const ASSETS = [
   './',
   './index.html',
