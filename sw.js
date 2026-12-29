@@ -1,7 +1,7 @@
 /* Service worker приложения «Учёт».
    Стратегия: сеть → кэш (network first). Когда есть интернет, всегда свежая версия;
    офлайн приложение открывается из кэша. При обновлении файлов увеличьте CACHE_VERSION. */
-const CACHE_VERSION = 'uchet-v1.7.0';
+const CACHE_VERSION = 'uchet-v1.7.1';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './icons/maskable-192.png',
   './icons/maskable-512.png',
   './icons/apple-touch-icon.png',
+  './icons/kaspi.svg',
   './fonts/inter-cyrillic-ext.woff2',
   './fonts/inter-cyrillic.woff2',
   './fonts/inter-latin-ext.woff2',

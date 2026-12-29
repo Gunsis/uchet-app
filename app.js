@@ -5,10 +5,20 @@
    Чистый JavaScript без зависимостей. Данные — в localStorage.
    ============================================================ */
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const STORAGE_KEY = 'uchet.v1';
+const SEEN_VERSION_KEY = 'uchet.seenVersion';
 const EXPENSE = 'expense';
 const INCOME = 'income';
+
+const WHATS_NEW = [
+  { title: 'Категории при импорте Kaspi', text: 'В предпросмотре импорта теперь можно создать новую категорию и сразу выбрать её для группы операций.' },
+  { title: 'Импорт выписки Kaspi', text: 'PDF-выписка Kaspi Gold: операции, категории, защита от дублей и пропуск переводов между своими счетами.' },
+  { title: 'Категории по продавцу', text: 'Смена категории у одной операции применяется ко всем операциям с таким же описанием. Частым продавцам Kaspi можно задать категорию прямо при импорте.' },
+  { title: 'Время и валюта операции', text: 'Время указывается в 24-часовом формате ЧЧ:ММ. Для иностранной валюты задаётся курс к основной валюте — итоги остаются в основной валюте.' },
+  { title: 'Логотип Kaspi', text: 'Кнопка импорта Kaspi теперь с логотипом банка.' },
+  { title: 'Время из PDF', text: 'Если в выписке Kaspi есть время операции, оно импортируется. В стандартных выписках Kaspi времени нет — только даты.' },
+];
 
 const CURRENCIES = [
   { symbol: '₸', code: 'KZT' },
@@ -932,6 +942,14 @@ function closeSheet() {
     statusForm = null;
     openWorkerDetail(f.workerId, f.returnMonth || f.date.slice(0, 7));
     return;
+  }
+  if (catForm && catForm.importReturn) {
+    const returnToImport = !!kaspiPreview;
+    catForm = null;
+    if (returnToImport) {
+      openKaspiPreview();
+      return;
+    }
   }
   statusForm = null;
   sheetEl.classList.remove('open');
@@ -2292,8 +2310,13 @@ function renderSettings() {
           <span class="row-chev">${icon('chevronRight')}</span>
         </button>
         <button class="row-btn" type="button" data-action="import-kaspi">
-          <span class="row-ic violet">${icon('receipt')}</span>
+          <span class="row-ic kaspi-ic"><img src="icons/kaspi.svg" alt=""></span>
           <span class="row-text"><span class="row-title">Импорт выписки Kaspi</span><span class="row-sub">Заполнить операции из PDF Kaspi Gold</span></span>
+          <span class="row-chev">${icon('chevronRight')}</span>
+        </button>
+        <button class="row-btn" type="button" data-action="whats-new">
+          <span class="row-ic violet">${icon('sparkles')}</span>
+          <span class="row-text"><span class="row-title">Что нового</span><span class="row-sub">Импорт Kaspi и другие обновления</span></span>
           <span class="row-chev">${icon('chevronRight')}</span>
         </button>
         ${deferredPrompt ? `<button class="row-btn" type="button" data-action="install-app">
@@ -3134,16 +3157,16 @@ async function deleteCategory(id, type) {
 
 let catForm = null;
 
-function openCategoryForm(type) {
+function openCategoryForm(type, opts = {}) {
   if (type !== INCOME && type !== EXPENSE) return;
-  catForm = { type, icon: CATEGORY_ICONS[0], color: CATEGORY_COLORS[0] };
+  catForm = { type, icon: CATEGORY_ICONS[0], color: CATEGORY_COLORS[0], importReturn: opts.importReturn || null };
   openSheet(`
     <div class="sheet-grip"></div>
     <div class="sheet-head">
       <h3>Новая категория</h3>
       <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">${icon('x')}</button>
     </div>
-    <div class="sheet-hint" style="margin:0 2px 10px">${type === INCOME ? 'Категория доходов' : 'Категория расходов'}</div>
+    <div class="sheet-hint" style="margin:0 2px 10px">${type === INCOME ? 'Категория доходов' : 'Категория расходов'}${catForm.importReturn ? ' · после создания вернёмся к импорту' : ''}</div>
     <label class="field-label" for="cf-name">Название</label>
     <input type="text" id="cf-name" class="input" maxlength="24" placeholder="Например: Спорт" autocomplete="off">
     <div class="field-error" id="cf-error" hidden></div>
@@ -3191,8 +3214,27 @@ function saveCategory() {
   lastAddedCategoryId = newCategoryId;
   setTimeout(() => { if (lastAddedCategoryId === newCategoryId) lastAddedCategoryId = null; }, 1400);
   const type = catForm.type;
+  const importReturn = catForm.importReturn;
+  catForm = null;
   saveState();
   renderAll();
+  if (importReturn) {
+    let assigned = false;
+    if (kaspiPreview) {
+      for (const g of kaspiFrequentGroups()) {
+        if (g.type === importReturn.groupType && g.key === importReturn.groupKey) {
+          g.categoryId = newCategoryId;
+          for (const op of g.ops) op.categoryId = newCategoryId;
+          assigned = true;
+        }
+      }
+      openKaspiPreview();
+    } else {
+      openCategoriesSheet(type);
+    }
+    showToast(assigned ? 'Категория добавлена и выбрана для импорта' : 'Категория добавлена');
+    return;
+  }
   openCategoriesSheet(type);
   showToast('Категория добавлена');
 }
@@ -3827,6 +3869,7 @@ function renderKaspiGroups() {
       </div>
       <select id="kaspi-group-cat-${idx}" class="input select-input kaspi-group-cat" data-kaspi-group="${idx}" aria-label="Категория для «${esc(g.label)}»">
         ${cats.map((c) => `<option value="${esc(c.id)}" ${c.id === catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+        <option value="__new__">＋ Новая категория…</option>
       </select>
     </div>`;
   }).join('');
@@ -3877,13 +3920,15 @@ function openKaspiPreview() {
   const internalCount = ops.filter((op) => op.internal).length;
   const baseCur = symbol();
   const foreignBase = baseCur !== '₸';
+  const anyTime = ops.some((op) => !!normalizeTime(op.time));
   const rows = ops.map((op, idx) => {
     const cat = catById(op.categoryId);
     const [yy, mm, dd] = op.date.split('-');
+    const time = normalizeTime(op.time);
     const meta = `${cat ? cat.name : 'Без категории'}${op.internal ? ' · внутренний перевод' : ''}${op.already ? ' · уже импортировано' : ''}`;
     const sign = op.type === INCOME ? '+' : '−';
     return `<div class="kaspi-op${op.internal ? ' internal' : ''}${op.already ? ' already' : ''}" data-op-index="${idx}">
-      <span class="kaspi-op-date">${dd}.${mm}.${yy}</span>
+      <span class="kaspi-op-date">${dd}.${mm}.${yy}${time ? `<span class="kaspi-op-time">${esc(time)}</span>` : ''}</span>
       <span class="kaspi-op-main">
         <span class="kaspi-op-desc">${esc(op.description)}</span>
         <span class="kaspi-op-meta" data-op-meta="${idx}">${esc(meta)}</span>
@@ -3899,6 +3944,7 @@ function openKaspiPreview() {
     </div>
     <div class="card-sub">${esc(kaspiPreview.fileName)} · найдено ${ops.length} ${plural(ops.length, 'операция', 'операции', 'операций')}</div>
     <div class="kaspi-summary" id="kaspi-summary"></div>
+    ${anyTime ? '' : '<div class="kaspi-time-note">В этой выписке Kaspi нет времени операций — в PDF указаны только даты.</div>'}
     ${foreignBase ? `<div class="kaspi-rate-row">
       <span>Курс: 1 ₸ =</span>
       <input id="kaspi-rate" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(kaspiPreview.rate || '')}" aria-label="Курс тенге к основной валюте">
@@ -3962,12 +4008,14 @@ function importKaspiOps() {
   const started = Date.now();
   selected.forEach((op, idx) => {
     const categoryId = catById(op.categoryId) ? op.categoryId : (op.type === INCOME ? 'inc-other' : 'exp-other');
+    const opTime = normalizeTime(op.time);
     state.transactions.push({
       id: uid('t-'),
       type: op.type,
       amount: round2(op.amount * rate),
       categoryId,
       date: op.date,
+      ...(opTime ? { time: opTime } : {}),
       note: String(op.description || '').slice(0, 200),
       createdAt: started + (selected.length - idx),
       bankKey: op.key,
@@ -3980,6 +4028,51 @@ function importKaspiOps() {
   renderAll();
   const n = selected.length;
   showToast(`Импортировано ${n} ${plural(n, 'операция', 'операции', 'операций')} из выписки Kaspi`);
+}
+
+function setSeenVersion() {
+  try { localStorage.setItem(SEEN_VERSION_KEY, APP_VERSION); } catch (err) { /* ignore */ }
+}
+
+function openWhatsNew() {
+  setSeenVersion();
+  openSheet(`
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h3>Что нового</h3>
+      <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">${icon('x')}</button>
+    </div>
+    <div class="update-hero">
+      <span class="update-ic">${icon('sparkles')}</span>
+      <div>
+        <div class="update-version">Версия ${esc(APP_VERSION)}</div>
+        <div class="card-sub">Обновления приложения «Учёт»</div>
+      </div>
+    </div>
+    <div class="update-list">
+      ${WHATS_NEW.map((item) => `<div class="update-item">
+        <div class="update-item-title">${esc(item.title)}</div>
+        <div class="update-item-text">${esc(item.text)}</div>
+      </div>`).join('')}
+    </div>
+    <div class="sheet-actions">
+      <button class="btn primary grow" type="button" data-action="close-sheet">Понятно</button>
+    </div>
+  `);
+}
+
+function maybeShowWhatsNew() {
+  let existed = false;
+  let seen = '';
+  try {
+    existed = !!localStorage.getItem(STORAGE_KEY);
+    seen = localStorage.getItem(SEEN_VERSION_KEY) || '';
+  } catch (err) { /* ignore */ }
+  if (seen === APP_VERSION) return;
+  setSeenVersion();
+  if (!existed) return; // при первой установке не мешаем, окно доступно в настройках
+  if (sheetEl.classList.contains('open')) return;
+  openWhatsNew();
 }
 
 async function installApp() {
@@ -4259,6 +4352,9 @@ document.addEventListener('click', (e) => {
     case 'import-kaspi':
       if (kaspiInput) kaspiInput.click();
       break;
+    case 'whats-new':
+      openWhatsNew();
+      break;
     case 'kaspi-import-go':
       importKaspiOps();
       break;
@@ -4413,6 +4509,11 @@ document.addEventListener('change', (e) => {
     }
   } else if (t.dataset && t.dataset.kaspiGroup !== undefined && kaspiPreview) {
     const group = (kaspiPreview.groups || [])[Number(t.dataset.kaspiGroup)];
+    if (group && t.value === '__new__') {
+      t.value = group.categoryId || (group.ops[0] && group.ops[0].categoryId) || '';
+      openCategoryForm(group.type, { importReturn: { groupType: group.type, groupKey: group.key } });
+      return;
+    }
     const cat = catById(t.value);
     if (group && cat && cat.type === group.type) {
       for (const op of group.ops) op.categoryId = t.value;
@@ -4522,6 +4623,7 @@ function init() {
     });
   }
   handleLaunchAction();
+  setTimeout(maybeShowWhatsNew, 650);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

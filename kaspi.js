@@ -3,7 +3,8 @@
 (function () {
   'use strict';
 
-  const DATE_RE = /^\d{2}\.\d{2}\.\d{2}$/;
+  const DATE_RE = /^(\d{2}\.\d{2}\.\d{2})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?$/;
+  const TIME_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
   const AMOUNT_RE = /^([+-])\s*([\d\s\u00A0\u202F]+,\d{2})\s*₸$/;
   const INTERNAL_RE = /со своего счета|своего счета|на свои счета|на свой счет|между своими счетами|свои счета/i;
 
@@ -36,6 +37,25 @@
     const d = new Date(year, month - 1, day);
     if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return '';
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  /** Время операции в формате ЧЧ:ММ; секунды, если они есть в выписке, отбрасываются. */
+  function normalizeTime(raw) {
+    const m = TIME_RE.exec(String(raw || '').trim());
+    if (!m) return '';
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h > 23 || min > 59) return '';
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  }
+
+  /** Ячейка даты: «30.12.26» или «30.12.26 14:25». */
+  function parseDateCell(raw) {
+    const m = DATE_RE.exec(String(raw || '').replace(/\u00A0/g, ' ').trim());
+    if (!m) return null;
+    const date = normalizeDate(m[1]);
+    if (!date) return null;
+    return { date, time: m[2] ? normalizeTime(m[2]) : '' };
   }
 
   function parseAmount(raw) {
@@ -77,10 +97,23 @@
       let i = 0;
       while (i < sorted.length) {
         const row = sorted[i];
-        const dateItem = row.items.find((it) => it.x < 120 && DATE_RE.test(it.s));
+        let dateInfo = null;
+        for (const it of row.items) {
+          if (it.x >= 120) continue;
+          dateInfo = parseDateCell(it.s);
+          if (dateInfo) break;
+        }
         const amountItem = row.items.find((it) => AMOUNT_RE.test(it.s));
-        if (!dateItem || !amountItem) { i++; continue; }
-        const date = normalizeDate(dateItem.s);
+        if (!dateInfo || !amountItem) { i++; continue; }
+        const date = dateInfo.date;
+        let opTime = dateInfo.time;
+        if (!opTime) {
+          for (const it of row.items) {
+            if (it.x >= 130) continue;
+            const t = normalizeTime(it.s);
+            if (t) { opTime = t; break; }
+          }
+        }
         const am = amountItem.s.match(AMOUNT_RE);
         const amount = am ? parseAmount(am[2]) : 0;
         if (!date || !am || !(amount > 0)) { i++; continue; }
@@ -90,19 +123,27 @@
         let j = i + 1;
         while (j < sorted.length) {
           const r2 = sorted[j];
-          const nextIsTx = r2.items.some((it) => it.x < 120 && DATE_RE.test(it.s)) && r2.items.some((it) => AMOUNT_RE.test(it.s));
+          const nextIsTx = r2.items.some((it) => it.x < 120 && parseDateCell(it.s)) && r2.items.some((it) => AMOUNT_RE.test(it.s));
           if (nextIsTx) break;
           if (row.y - r2.y > 40) break;
           const opAdd = r2.items.filter((it) => it.x >= 200 && it.x < 305).map((it) => it.s).join(' ').trim();
           const detAdd = r2.items.filter((it) => it.x >= 305).map((it) => it.s).join(' ').trim();
           if (opAdd) operation = `${operation} ${opAdd}`.trim();
           if (detAdd) details = `${details} ${detAdd}`.trim();
+          if (!opTime) {
+            for (const it of r2.items) {
+              if (it.x >= 130) continue;
+              const t = normalizeTime(it.s);
+              if (t) { opTime = t; break; }
+            }
+          }
           j++;
         }
         const description = `${operation}${details ? ` ${details}` : ''}`.replace(/\s+/g, ' ').trim();
         if (description) {
           ops.push({
             date,
+            ...(opTime ? { time: opTime } : {}),
             type,
             amount,
             operation,
