@@ -1,0 +1,45 @@
+{
+  "name": "Учёт — финансы и работники",
+  "short_name": "Учёт",
+  "description": "Учёт расходов и доходов по категориям, аналитика за периоды, посещаемость и зарплата сотрудников. Работает офлайн.",
+  "lang": "ru",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#f4f5fb",
+  "theme_color": "#5b5bd6",
+  "categories": ["finance", "productivity", "business"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Новый расход",
+      "short_name": "Расход",
+      "description": "Добавить расход",
+      "url": "./?action=expense",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Новый доход",
+      "short_name": "Доход",
+      "description": "Добавить доход",
+      "url": "./?action=income",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Отметить явку",
+      "short_name": "Явка",
+      "description": "Открыть учёт посещаемости",
+      "url": "./?action=staff",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

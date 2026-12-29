@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Учёт — финансы и работники</title>
+  <meta name="description" content="Личные финансы и учёт посещаемости сотрудников. Работает офлайн, данные хранятся на устройстве.">
+  <meta name="theme-color" content="#f4f5fb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Учёт">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <main id="main">
+      <section class="view" id="view-home" data-view="home" aria-label="Обзор"></section>
+      <section class="view" id="view-finance" data-view="finance" aria-label="Финансы"></section>
+      <section class="view" id="view-staff" data-view="staff" aria-label="Кадры"></section>
+      <section class="view" id="view-settings" data-view="settings" aria-label="Настройки"></section>
+    </main>
+
+    <button class="fab" id="fab" type="button" data-action="add-tx" data-type="expense" aria-label="Добавить операцию">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <nav class="tabbar" aria-label="Разделы">
+      <button class="tab" type="button" data-action="switch-view" data-view="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span>Обзор</span>
+      </button>
+      <button class="tab" type="button" data-action="switch-view" data-view="finance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2.5 2.5 0 0 1 2.5-2.5h11"/><rect x="3.5" y="7.5" width="17" height="12.5" rx="3"/><path d="M16 13.75h2.2"/></svg>
+        <span>Финансы</span>
+      </button>
+      <button class="tab" type="button" data-action="switch-view" data-view="staff">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.5-3.4 3-5.2 6.2-5.2s5.7 1.8 6.2 5.2"/><path d="M16 5.2a3 3 0 0 1 0 5.8"/><path d="M18 14.9c1.8.5 3 1.9 3.3 4.1"/></svg>
+        <span>Кадры</span>
+      </button>
+      <button class="tab" type="button" data-action="switch-view" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><circle cx="17" cy="7" r="2.5"/><path d="M20 17h-9"/><circle cx="7" cy="17" r="2.5"/></svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="sheet-backdrop" id="sheet-backdrop"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Форма"></div>
+
+  <div class="confirm-wrap" id="confirm" aria-hidden="true">
+    <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <div class="confirm-icon" aria-hidden="true">!</div>
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn ghost" id="confirm-cancel">Отмена</button>
+        <button type="button" class="btn danger" id="confirm-ok">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <script src="app.js" defer></script>
+</body>
+</html>
