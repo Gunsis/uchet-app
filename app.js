@@ -5,7 +5,7 @@
    Чистый JavaScript без зависимостей. Данные — в localStorage.
    ============================================================ */
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const STORAGE_KEY = 'uchet.v1';
 const EXPENSE = 'expense';
 const INCOME = 'income';
@@ -177,9 +177,15 @@ function icon(name, cls = '') {
    Состояние
    ============================================================ */
 
+function isNewYearSeason(date = new Date()) {
+  const month = date.getMonth();
+  const day = date.getDate();
+  return (month === 11 && day >= 15) || (month === 0 && day <= 14);
+}
+
 function defaultState() {
   return {
-    settings: { currency: '₸', theme: 'system' },
+    settings: { currency: '₸', theme: 'system', newYear: isNewYearSeason() },
     categories: DEFAULT_CATEGORIES.map((c) => ({ ...c, custom: false })),
     transactions: [],
     workers: [],
@@ -288,6 +294,7 @@ function normalizeState(raw) {
 
   if (!CURRENCIES.some((c) => c.symbol === s.settings.currency)) s.settings.currency = '₸';
   if (!['system', 'light', 'dark'].includes(s.settings.theme)) s.settings.theme = 'system';
+  if (typeof s.settings.newYear !== 'boolean') s.settings.newYear = base.settings.newYear;
   return s;
 }
 
@@ -497,6 +504,139 @@ function applyTheme() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? '#0c0e16' : '#f4f5fb');
 }
+
+/* ============================================================
+   Новогодний режим: гирлянда и снегопад
+   ============================================================ */
+
+const nyGarlandEl = document.getElementById('ny-garland');
+const nySnowCanvas = document.getElementById('ny-snow');
+let nySnowCtx = null;
+let nySnowRaf = null;
+let nySnowRunning = false;
+let nySnowLastTs = 0;
+let nySnowFlakes = [];
+let nySnowW = 0;
+let nySnowH = 0;
+let nySnowDpr = 1;
+
+function buildGarland() {
+  if (!nyGarlandEl) return;
+  const colors = ['#ff5d6c', '#ffd166', '#4ade80', '#60a5fa', '#f472b6', '#22d3ee', '#fb923c'];
+  const xs = [62.5, 125, 187.5, 250, 312.5, 375, 437.5];
+  const bulbs = xs.map((x, i) => {
+    const y = x % 125 === 0 ? 8 : 20.5;
+    const color = colors[i % colors.length];
+    return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 8}" stroke="var(--ny-wire)" stroke-width="1.6" stroke-linecap="round"></line><circle class="ny-bulb" cx="${x}" cy="${y + 14}" r="6.2" fill="${color}" style="--bulb:${color};--delay:${(-(i * 0.35)).toFixed(2)}s"></circle>`;
+  }).join('');
+  nyGarlandEl.innerHTML = `<svg viewBox="0 0 500 58" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 6 Q62.5 34 125 8 Q187.5 34 250 8 Q312.5 34 375 8 Q437.5 34 500 8" fill="none" stroke="var(--ny-wire)" stroke-width="2" stroke-linecap="round"></path>
+    ${bulbs}
+  </svg>`;
+}
+
+function applyNewYearMode() {
+  const on = !!state.settings.newYear;
+  document.documentElement.dataset.newyear = on ? 'on' : 'off';
+  syncSnow();
+}
+
+function nyResizeSnow() {
+  if (!nySnowCanvas) return;
+  nySnowDpr = Math.min(2, window.devicePixelRatio || 1);
+  nySnowW = window.innerWidth;
+  nySnowH = window.innerHeight;
+  nySnowCanvas.width = Math.round(nySnowW * nySnowDpr);
+  nySnowCanvas.height = Math.round(nySnowH * nySnowDpr);
+  if (nySnowCtx) nySnowCtx.setTransform(nySnowDpr, 0, 0, nySnowDpr, 0, 0);
+}
+
+function nyMakeFlakes() {
+  const count = Math.min(80, Math.max(30, Math.round(nySnowW / 12)));
+  nySnowFlakes = Array.from({ length: count }, () => {
+    const r = 1.3 + Math.random() * 3.0;
+    return {
+      x: Math.random() * nySnowW,
+      y: Math.random() * nySnowH,
+      r,
+      speed: 0.35 + Math.random() * 0.85 + r * 0.1,
+      drift: -0.3 + Math.random() * 0.6,
+      sway: 0.4 + Math.random() * 0.8,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.35 + Math.random() * 0.5,
+    };
+  });
+}
+
+function nyStartSnow() {
+  if (!nySnowCanvas || prefersReducedMotion) return;
+  nySnowCtx = nySnowCanvas.getContext('2d');
+  if (!nySnowCtx) return;
+  nyResizeSnow();
+  nyMakeFlakes();
+  nySnowRunning = true;
+  nySnowLastTs = 0;
+  nySnowRaf = requestAnimationFrame(nySnowTick);
+}
+
+function nyStopSnow() {
+  if (nySnowRaf !== null) cancelAnimationFrame(nySnowRaf);
+  nySnowRaf = null;
+  nySnowRunning = false;
+  if (nySnowCtx && nySnowCanvas) nySnowCtx.clearRect(0, 0, nySnowCanvas.width, nySnowCanvas.height);
+}
+
+function syncSnow() {
+  const on = document.documentElement.dataset.newyear === 'on' && !prefersReducedMotion && !document.hidden;
+  if (on) {
+    if (!nySnowRunning) nyStartSnow();
+  } else if (nySnowRunning) {
+    nyStopSnow();
+  }
+}
+
+function nySnowTick(ts) {
+  nySnowRaf = null;
+  if (document.documentElement.dataset.newyear !== 'on' || prefersReducedMotion || document.hidden) {
+    nySnowRunning = false;
+    return;
+  }
+  if (!nySnowLastTs) nySnowLastTs = ts;
+  const dt = Math.min(50, ts - nySnowLastTs);
+  nySnowLastTs = ts;
+  if (!nySnowCtx) { nySnowRunning = false; return; }
+  nySnowCtx.clearRect(0, 0, nySnowW, nySnowH);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  nySnowCtx.save();
+  nySnowCtx.shadowColor = dark ? 'rgba(190, 215, 255, .45)' : 'rgba(80, 95, 150, .35)';
+  nySnowCtx.shadowBlur = 4;
+  for (const f of nySnowFlakes) {
+    f.y += f.speed * dt * 0.06;
+    f.x += f.drift * dt * 0.02 + Math.sin(ts * 0.001 * f.sway + f.phase) * 0.25;
+    if (f.y > nySnowH + 8) { f.y = -8; f.x = Math.random() * nySnowW; }
+    if (f.x < -10) f.x = nySnowW + 8;
+    else if (f.x > nySnowW + 10) f.x = -8;
+    nySnowCtx.globalAlpha = f.alpha;
+    nySnowCtx.fillStyle = dark ? '#f5f9ff' : '#ffffff';
+    nySnowCtx.beginPath();
+    nySnowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    nySnowCtx.fill();
+  }
+  nySnowCtx.restore();
+  nySnowRunning = true;
+  nySnowRaf = requestAnimationFrame(nySnowTick);
+}
+
+window.addEventListener('resize', () => {
+  if (nySnowRunning) {
+    nyResizeSnow();
+    nyMakeFlakes();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) nyStopSnow();
+  else syncSnow();
+});
 
 /* ============================================================
    Тосты, диалоги, шторки
@@ -1011,7 +1151,7 @@ function renderHome() {
     <header class="page-head">
       <div>
         <p class="eyebrow">${esc(dateLine)}</p>
-        <h1>${greeting}</h1>
+        <h1>${greeting}${state.settings.newYear ? ' 🎄' : ''}</h1>
       </div>
       <img class="brand-mark" src="icons/icon-192.png" alt="" width="46" height="46">
     </header>
@@ -1750,6 +1890,7 @@ function renderSettings() {
   if (!el) return;
   const theme = state.settings.theme || 'system';
   const currency = state.settings.currency || '₸';
+  const newYear = !!state.settings.newYear;
   const expCount = state.categories.filter((c) => c.type === EXPENSE).length;
   const incCount = state.categories.filter((c) => c.type === INCOME).length;
   const hasDemo = state.transactions.some((t) => t.demo) || state.workers.some((w) => w.demo);
@@ -1769,6 +1910,16 @@ function renderSettings() {
           ${[['system', 'Система'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([v, l]) => `<button class="seg-btn ${theme === v ? 'active' : ''}" type="button" data-action="set-theme" data-value="${v}">${l}</button>`).join('')}
         </div>
         <div class="card-note">«Система» автоматически подстраивается под настройки телефона.</div>
+      </section>
+
+      <section class="card settings-card ny-setting-card">
+        <div class="ny-setting">
+          <div class="ny-setting-info">
+            <div class="card-title">Новогодний режим</div>
+            <div class="card-note" style="margin-top:4px">Снегопад, гирлянда и праздничное оформление. В сезон (15 декабря — 14 января) включается автоматически.</div>
+          </div>
+          <button class="switch ${newYear ? 'on' : ''}" type="button" role="switch" aria-checked="${newYear}" aria-label="Новогодний режим" data-action="toggle-newyear"><span class="switch-knob"></span></button>
+        </div>
       </section>
 
       <section class="card settings-card">
@@ -3149,6 +3300,7 @@ async function handleImportFile(file) {
   }
   saveState();
   applyTheme();
+  applyNewYearMode();
   resetFinancePeriod();
   staffDate = todayStr();
   renderAll();
@@ -3371,6 +3523,13 @@ document.addEventListener('click', (e) => {
         renderSettings();
       }
       break;
+    case 'toggle-newyear':
+      state.settings.newYear = !state.settings.newYear;
+      saveState();
+      applyNewYearMode();
+      renderAll();
+      showToast(state.settings.newYear ? 'Новогодний режим включён 🎄' : 'Новогодний режим выключен');
+      break;
     case 'set-currency':
       if (CURRENCIES.some((c) => c.symbol === el.dataset.value)) {
         state.settings.currency = el.dataset.value;
@@ -3579,6 +3738,8 @@ function handleLaunchAction() {
 
 function init() {
   applyTheme();
+  buildGarland();
+  applyNewYearMode();
   renderAll();
   switchView('home', { scroll: false });
   ensureWaveAnimation();
@@ -3591,6 +3752,7 @@ function init() {
       } else {
         ensureWaveAnimation();
       }
+      syncSnow();
     });
   }
   handleLaunchAction();
