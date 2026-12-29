@@ -5,7 +5,7 @@
    Чистый JavaScript без зависимостей. Данные — в localStorage.
    ============================================================ */
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const STORAGE_KEY = 'uchet.v1';
 const EXPENSE = 'expense';
 const INCOME = 'income';
@@ -14,28 +14,25 @@ const CURRENCIES = [
   { symbol: '₸', code: 'KZT' },
   { symbol: '₽', code: 'RUB' },
   { symbol: '$', code: 'USD' },
-  { symbol: '€', code: 'EUR' },
-  { symbol: '£', code: 'GBP' },
-  { symbol: '₴', code: 'UAH' },
 ];
 
 const DEFAULT_CATEGORIES = [
-  { id: 'exp-food', type: EXPENSE, name: 'Продукты', icon: '🛒', color: '#f97316' },
-  { id: 'exp-cafe', type: EXPENSE, name: 'Кафе и рестораны', icon: '☕', color: '#f59e0b' },
-  { id: 'exp-transport', type: EXPENSE, name: 'Транспорт', icon: '🚕', color: '#3b82f6' },
-  { id: 'exp-home', type: EXPENSE, name: 'Жильё', icon: '🏠', color: '#8b5cf6' },
-  { id: 'exp-utilities', type: EXPENSE, name: 'Коммуналка', icon: '💡', color: '#06b6d4' },
-  { id: 'exp-health', type: EXPENSE, name: 'Здоровье', icon: '💊', color: '#ef4444' },
-  { id: 'exp-entertainment', type: EXPENSE, name: 'Развлечения', icon: '🎬', color: '#ec4899' },
-  { id: 'exp-clothes', type: EXPENSE, name: 'Одежда', icon: '👕', color: '#d946ef' },
-  { id: 'exp-education', type: EXPENSE, name: 'Образование', icon: '📚', color: '#14b8a6' },
-  { id: 'exp-communication', type: EXPENSE, name: 'Связь и интернет', icon: '📱', color: '#6366f1' },
-  { id: 'exp-other', type: EXPENSE, name: 'Другое', icon: '📦', color: '#64748b' },
-  { id: 'inc-salary', type: INCOME, name: 'Зарплата', icon: '💼', color: '#10b981' },
-  { id: 'inc-business', type: INCOME, name: 'Бизнес', icon: '🏪', color: '#0ea5e9' },
-  { id: 'inc-freelance', type: INCOME, name: 'Фриланс', icon: '💻', color: '#8b5cf6' },
-  { id: 'inc-gift', type: INCOME, name: 'Подарок', icon: '🎁', color: '#ec4899' },
-  { id: 'inc-other', type: INCOME, name: 'Прочее', icon: '💰', color: '#22c55e' },
+  { id: 'exp-food', type: EXPENSE, name: 'Продукты', icon: 'cart', color: '#f97316' },
+  { id: 'exp-cafe', type: EXPENSE, name: 'Кафе и рестораны', icon: 'coffee', color: '#f59e0b' },
+  { id: 'exp-transport', type: EXPENSE, name: 'Транспорт', icon: 'car', color: '#3b82f6' },
+  { id: 'exp-home', type: EXPENSE, name: 'Жильё', icon: 'home', color: '#8b5cf6' },
+  { id: 'exp-utilities', type: EXPENSE, name: 'Коммуналка', icon: 'bulb', color: '#06b6d4' },
+  { id: 'exp-health', type: EXPENSE, name: 'Здоровье', icon: 'pill', color: '#ef4444' },
+  { id: 'exp-entertainment', type: EXPENSE, name: 'Развлечения', icon: 'film', color: '#ec4899' },
+  { id: 'exp-clothes', type: EXPENSE, name: 'Одежда', icon: 'shirt', color: '#d946ef' },
+  { id: 'exp-education', type: EXPENSE, name: 'Образование', icon: 'book', color: '#14b8a6' },
+  { id: 'exp-communication', type: EXPENSE, name: 'Связь и интернет', icon: 'smartphone', color: '#6366f1' },
+  { id: 'exp-other', type: EXPENSE, name: 'Другое', icon: 'box', color: '#64748b' },
+  { id: 'inc-salary', type: INCOME, name: 'Зарплата', icon: 'briefcase', color: '#10b981' },
+  { id: 'inc-business', type: INCOME, name: 'Бизнес', icon: 'store', color: '#0ea5e9' },
+  { id: 'inc-freelance', type: INCOME, name: 'Фриланс', icon: 'laptop', color: '#8b5cf6' },
+  { id: 'inc-gift', type: INCOME, name: 'Подарок', icon: 'gift', color: '#ec4899' },
+  { id: 'inc-other', type: INCOME, name: 'Прочее', icon: 'coins', color: '#22c55e' },
 ];
 
 const STATUS_LIST = [
@@ -49,7 +46,26 @@ const STATUS_MAP = Object.fromEntries(STATUS_LIST.map((s) => [s.key, s]));
 
 const WORKER_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
 const CATEGORY_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#64748b'];
-const EMOJIS = ['🛒', '🍔', '☕', '🚗', '🚌', '⛽', '🏠', '💡', '💊', '🎬', '🎮', '👕', '📚', '📱', '🎁', '✈️', '🐾', '💳', '📦', '💰', '💼', '🏪', '💻', '🎓', '⚽', '🏋️', '🎵', '🧾', '🍼', '☂️', '❤️', '⭐'];
+const CATEGORY_ICONS = ['cart', 'burger', 'coffee', 'car', 'bus', 'fuel', 'home', 'bulb', 'pill', 'film', 'gamepad', 'shirt', 'book', 'smartphone', 'gift', 'plane', 'paw', 'card', 'box', 'coins', 'briefcase', 'store', 'laptop', 'gradCap', 'ball', 'dumbbell', 'music', 'receipt', 'baby', 'umbrella', 'heart', 'star', 'tag'];
+const CATEGORY_ICON_LABELS = {
+  cart: 'Корзина', burger: 'Еда', coffee: 'Кофе', car: 'Автомобиль', bus: 'Автобус', fuel: 'Топливо',
+  home: 'Дом', bulb: 'Свет', pill: 'Аптека', film: 'Кино', gamepad: 'Игры', shirt: 'Одежда',
+  book: 'Книги', smartphone: 'Связь', gift: 'Подарок', plane: 'Поездка', paw: 'Питомцы', card: 'Карта',
+  box: 'Коробка', coins: 'Деньги', briefcase: 'Работа', store: 'Магазин', laptop: 'Ноутбук',
+  gradCap: 'Учёба', ball: 'Спорт', dumbbell: 'Тренировка', music: 'Музыка', receipt: 'Чек', baby: 'Ребёнок',
+  umbrella: 'Страхование', heart: 'Любовь', star: 'Избранное', tag: 'Другое',
+};
+// Старые данные хранили эмодзи в поле icon — переводим их в имена SVG-иконок.
+const LEGACY_EMOJI_ICONS = {
+  '\u{1F6D2}': 'cart', '\u{1F354}': 'burger', '\u2615': 'coffee', '\u{1F697}': 'car', '\u{1F68C}': 'bus',
+  '\u26FD': 'fuel', '\u{1F3E0}': 'home', '\u{1F4A1}': 'bulb', '\u{1F48A}': 'pill', '\u{1F3AC}': 'film',
+  '\u{1F3AE}': 'gamepad', '\u{1F455}': 'shirt', '\u{1F4DA}': 'book', '\u{1F4F1}': 'smartphone',
+  '\u{1F381}': 'gift', '\u2708': 'plane', '\u{1F43E}': 'paw', '\u{1F4B3}': 'card', '\u{1F4E6}': 'box',
+  '\u{1F4B0}': 'coins', '\u{1F4BC}': 'briefcase', '\u{1F3EA}': 'store', '\u{1F4BB}': 'laptop',
+  '\u{1F393}': 'gradCap', '\u26BD': 'ball', '\u{1F3CB}': 'dumbbell', '\u{1F3B5}': 'music',
+  '\u{1F9FE}': 'receipt', '\u{1F37C}': 'baby', '\u2602': 'umbrella', '\u2764': 'heart', '\u2B50': 'star',
+  '\u{1F3F7}': 'tag',
+};
 
 const MONTHS_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -78,6 +94,38 @@ const ICON_PATHS = {
   phone: '<path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/>',
   chart: '<path d="M5 20v-7"/><path d="M12 20V5"/><path d="M19 20v-11"/>',
   table: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5V20"/>',
+  cart: '<circle cx="9" cy="20" r="1.4" fill="currentColor"/><circle cx="18" cy="20" r="1.4" fill="currentColor"/><path d="M2.5 3.5h2.2l2.3 11.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H6"/>',
+  burger: '<path d="M4 9.5a8 8 0 0 1 16 0V10H4z"/><path d="M3.5 13h17"/><path d="M4.5 16h15v1.2a3.2 3.2 0 0 1-3.2 3.2H7.7a3.2 3.2 0 0 1-3.2-3.2z"/>',
+  coffee: '<path d="M4 8.5h13v5.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h2a2.7 2.7 0 0 1 0 5.4h-2"/><path d="M8 3.5v2M12 3.5v2"/>',
+  car: '<path d="M4 16.5v-4l1.8-4.2A2 2 0 0 1 7.6 7h8.8a2 2 0 0 1 1.8 1.3L20 12.5v4"/><path d="M3.5 16.5h17"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M5.5 12.5h13"/>',
+  bus: '<rect x="4" y="4" width="16" height="13" rx="2.5"/><path d="M4 10.5h16"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/><path d="M7 10.5v2M17 10.5v2"/>',
+  fuel: '<path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4h6A1.5 1.5 0 0 1 13 5.5V20"/><path d="M2.5 20h12"/><path d="M13 8h2.5l2.5 2.5v6a1.5 1.5 0 0 1-3 0V13h-2"/><rect x="6" y="7.5" width="5" height="3.5" rx="1"/>',
+  bulb: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  pill: '<rect x="8" y="3.5" width="8" height="17" rx="4"/><path d="M8 12h8"/>',
+  film: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M8 5v14M16 5v14M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5"/>',
+  gamepad: '<path d="M7.5 8.5h9a4.5 4.5 0 0 1 4.4 5.4l-.5 2.3a2.6 2.6 0 0 1-4.6 1l-1.6-1.9H9.8l-1.6 1.9a2.6 2.6 0 0 1-4.6-1l-.5-2.3A4.5 4.5 0 0 1 7.5 8.5z"/><path d="M7.5 11v3M6 12.5h3"/><circle cx="16" cy="11.5" r=".7" fill="currentColor"/><circle cx="17.5" cy="13.5" r=".7" fill="currentColor"/>',
+  shirt: '<path d="M8 4.5 4 6.5 3 10l3.5 1.5V20h11v-8.5L21 10l-1-3.5-4-2"/><path d="M8 4.5a4 4 0 0 0 8 0"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="M8 7.5h8"/>',
+  smartphone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12"/><path d="M12 8v13"/><path d="M12 8c-1.5-3-5.5-3.5-5.5-1S10 8 12 8zm0 0c1.5-3 5.5-3.5 5.5-1S14 8 12 8z"/>',
+  plane: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  paw: '<circle cx="7" cy="9" r="1.7"/><circle cx="12" cy="6.5" r="1.7"/><circle cx="17" cy="9" r="1.7"/><path d="M8.5 14.5c-2.5 1.2-3 4.5-.3 5.3 1.3.4 2.5-.3 3.8-.3s2.5.7 3.8.3c2.7-.8 2.2-4.1-.3-5.3-1.5-.7-3-1.7-3.5-2.5-.5.8-2 1.8-3.5 2.5z"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2.8"/><path d="M2.5 9.5h19"/><path d="M6 15h4"/>',
+  box: '<path d="m3.5 7.5 8.5-4 8.5 4v9l-8.5 4-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4"/><path d="M12 11.5v9"/>',
+  coins: '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/>',
+  briefcase: '<rect x="2.5" y="7" width="19" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M2.5 12.5h19"/>',
+  store: '<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 12v8h14v-8"/><path d="M9.5 20v-5h5v5"/>',
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2.5 19h19l-1.5-3h-16z"/>',
+  gradCap: '<path d="m2.5 9 9.5-5 9.5 5-9.5 5z"/><path d="M6 11.2V16c2 2 10 2 12 0v-4.8"/><path d="M21.5 9v6"/>',
+  ball: '<circle cx="12" cy="12" r="8.5"/><path d="m12 8 2.6 1.9-1 3.1h-3.2l-1-3.1z"/><path d="m12 3.5-1.2 3.2M4 9.5l3.6.5M20 9.5l-3.6.5M6.8 19l2-3.2M17.2 19l-2-3.2"/>',
+  dumbbell: '<path d="M6.5 8v8M3.5 9.5v5M17.5 8v8M20.5 9.5v5"/><path d="M6.5 12h11"/>',
+  music: '<path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
+  receipt: '<path d="M5 3.5h14v17l-2.3-1.5L14.3 20.5 12 19l-2.3 1.5L7.3 19 5 20.5z"/><path d="M8.5 8h7M8.5 12h7"/>',
+  baby: '<path d="M9 8.5h6v9a2.5 2.5 0 0 1-2.5 2.5h-1A2.5 2.5 0 0 1 9 17.5z"/><path d="M10 8.5V6h4v2.5"/><path d="M10.5 3.5h3v2.5h-3z"/><path d="M9 12h6"/>',
+  umbrella: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.5a2 2 0 0 1-4 0"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 7.5 2.9C19.5 15.4 12 20 12 20z"/>',
+  star: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>',
+  tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.2 8.2a1.5 1.5 0 0 1 0 2.1l-6.6 6.6a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/>',
 };
 
 /* ============================================================
@@ -173,6 +221,39 @@ function icon(name, cls = '') {
   return `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
 }
 
+function categoryIconName(raw) {
+  const val = String(raw ?? '').replace(/\uFE0F/g, '').trim();
+  if (CATEGORY_ICONS.includes(val)) return val;
+  return LEGACY_EMOJI_ICONS[val] || 'tag';
+}
+
+/** Настроение карточки баланса: перевес доходов — зелёный, расходов — красный. */
+function balanceTone(inc, exp) {
+  const total = inc + exp;
+  const diff = inc - exp;
+  if (!(total > 0)) return { tone: 'neutral', strength: 0, style: '' };
+  const strength = Math.pow(Math.min(1, Math.abs(diff) / total), 0.85);
+  if (strength < 0.02) return { tone: 'neutral', strength: 0, style: '' };
+  if (diff > 0) {
+    const a1 = 0.24 + 0.42 * strength;
+    const a2 = 0.16 + 0.32 * strength;
+    const wash = 0.06 + 0.22 * strength;
+    return {
+      tone: 'surplus',
+      strength,
+      style: `--bal-glow-a:rgba(98,217,150,${a1.toFixed(3)});--bal-glow-b:rgba(58,186,160,${a2.toFixed(3)});--bal-wash:rgba(146,241,190,${wash.toFixed(3)})`,
+    };
+  }
+  const a1 = 0.26 + 0.44 * strength;
+  const a2 = 0.18 + 0.34 * strength;
+  const wash = 0.07 + 0.24 * strength;
+  return {
+    tone: 'deficit',
+    strength,
+    style: `--bal-glow-a:rgba(255,116,118,${a1.toFixed(3)});--bal-glow-b:rgba(255,160,140,${a2.toFixed(3)});--bal-wash:rgba(255,140,140,${wash.toFixed(3)})`,
+  };
+}
+
 /* ============================================================
    Состояние
    ============================================================ */
@@ -215,7 +296,7 @@ function normalizeState(raw) {
       id: String(c.id),
       type: c.type,
       name: String(c.name).slice(0, 40),
-      icon: String(c.icon || '🏷️'),
+      icon: categoryIconName(c.icon),
       color: /^#[0-9a-fA-F]{6}$/.test(c.color) ? c.color : '#64748b',
       custom: true,
     });
@@ -293,7 +374,7 @@ function normalizeState(raw) {
   }
 
   if (!CURRENCIES.some((c) => c.symbol === s.settings.currency)) s.settings.currency = '₸';
-  if (!['system', 'light', 'dark'].includes(s.settings.theme)) s.settings.theme = 'system';
+  if (!['system', 'light', 'dark', 'mono'].includes(s.settings.theme)) s.settings.theme = 'system';
   if (typeof s.settings.newYear !== 'boolean') s.settings.newYear = base.settings.newYear;
   return s;
 }
@@ -359,7 +440,7 @@ function catById(id) { return state.categories.find((c) => c.id === id) || null;
 function catForTx(tx) {
   return catById(tx.categoryId)
     || catById(tx.type === INCOME ? 'inc-other' : 'exp-other')
-    || { id: 'unknown', name: 'Без категории', icon: '🏷️', color: '#64748b', type: tx.type };
+    || { id: 'unknown', name: 'Без категории', icon: 'tag', color: '#64748b', type: tx.type };
 }
 
 function txForMonth(ym) { return state.transactions.filter((t) => t.date.slice(0, 7) === ym); }
@@ -489,7 +570,7 @@ let themeAnimTimer = null;
 function applyTheme() {
   const pref = state.settings.theme || 'system';
   const dark = pref === 'dark' || (pref === 'system' && !!(mediaDark && mediaDark.matches));
-  const next = dark ? 'dark' : 'light';
+  const next = pref === 'mono' ? 'mono' : (dark ? 'dark' : 'light');
   const prev = document.documentElement.dataset.theme;
   if (prev && prev !== next) {
     document.documentElement.classList.add('theme-transition');
@@ -500,9 +581,9 @@ function applyTheme() {
     }, 430);
   }
   document.documentElement.dataset.theme = next;
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  document.documentElement.style.colorScheme = next === 'dark' ? 'dark' : 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#0c0e16' : '#f4f5fb');
+  if (meta) meta.setAttribute('content', next === 'dark' ? '#000000' : next === 'mono' ? '#f2f2f2' : '#f2f2f7');
 }
 
 /* ============================================================
@@ -607,8 +688,9 @@ function nySnowTick(ts) {
   if (!nySnowCtx) { nySnowRunning = false; return; }
   nySnowCtx.clearRect(0, 0, nySnowW, nySnowH);
   const dark = document.documentElement.dataset.theme === 'dark';
+  const mono = document.documentElement.dataset.theme === 'mono';
   nySnowCtx.save();
-  nySnowCtx.shadowColor = dark ? 'rgba(190, 215, 255, .45)' : 'rgba(80, 95, 150, .35)';
+  nySnowCtx.shadowColor = mono ? 'rgba(60, 60, 60, .35)' : dark ? 'rgba(190, 215, 255, .45)' : 'rgba(80, 95, 150, .35)';
   nySnowCtx.shadowBlur = 4;
   for (const f of nySnowFlakes) {
     f.y += f.speed * dt * 0.06;
@@ -652,6 +734,10 @@ let sheetAnimTimer = null;
 let toastTimer = null;
 let confirmState = null;
 let deferredPrompt = null;
+let lastAddedTxId = null;
+let lastAddedWorkerId = null;
+let lastAddedCategoryId = null;
+let balancePulse = false;
 
 function showToast(msg) {
   if (!toastEl) return;
@@ -737,6 +823,69 @@ function closeSheet() {
   }, 480);
 }
 
+let sheetDrag = null;
+
+function sheetDragFinish(close) {
+  if (!sheetDrag) return;
+  const drag = sheetDrag;
+  sheetDrag = null;
+  window.removeEventListener('pointermove', sheetDragMove);
+  window.removeEventListener('pointerup', sheetDragEnd);
+  window.removeEventListener('pointercancel', sheetDragEnd);
+  try { sheetEl.releasePointerCapture(drag.pointerId); } catch (err) { /* ignore */ }
+  sheetEl.classList.remove('dragging');
+  backdropEl.classList.remove('dragging');
+  sheetEl.style.transform = '';
+  backdropEl.style.opacity = '';
+  if (drag.started && close) closeSheet();
+}
+
+function sheetDragMove(e) {
+  if (!sheetDrag || e.pointerId !== sheetDrag.pointerId) return;
+  const dx = e.clientX - sheetDrag.startX;
+  const dy = e.clientY - sheetDrag.startY;
+  if (!sheetDrag.started) {
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) {
+      sheetDragFinish(false);
+      return;
+    }
+    sheetDrag.started = true;
+    sheetEl.classList.add('dragging');
+    backdropEl.classList.add('dragging');
+  }
+  e.preventDefault();
+  const d = Math.max(0, dy);
+  sheetDrag.dy = d;
+  sheetEl.style.transform = `translate(-50%, ${d}px)`;
+  const h = window.innerHeight || 1;
+  backdropEl.style.opacity = String(Math.max(0, 1 - d / (h * 0.6)));
+}
+
+function sheetDragEnd(e) {
+  if (!sheetDrag || (e && e.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId)) return;
+  const drag = sheetDrag;
+  const h = sheetEl.getBoundingClientRect().height || 1;
+  const threshold = Math.min(180, Math.max(90, h * 0.26));
+  sheetDragFinish(drag.started && drag.dy > threshold);
+}
+
+function sheetDragStart(e) {
+  if (!sheetEl.classList.contains('open') || sheetDrag) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const target = e.target;
+  if (!target || !target.closest) return;
+  if (target.closest('button, a, input, textarea, select, label, [role="button"], [contenteditable="true"]')) return;
+  const handle = target.closest('.sheet-grip, .sheet-head');
+  // За ручку и шапку тянем всегда; за содержимое — только мышью и только с самого верха.
+  if (!handle && !(sheetEl.scrollTop <= 0 && e.pointerType !== 'touch')) return;
+  sheetDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, dy: 0, started: false };
+  window.addEventListener('pointermove', sheetDragMove, { passive: false });
+  window.addEventListener('pointerup', sheetDragEnd);
+  window.addEventListener('pointercancel', sheetDragEnd);
+  try { sheetEl.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+}
+
 /* ============================================================
    Общие элементы разметки
    ============================================================ */
@@ -754,8 +903,8 @@ function txRowHtml(t) {
   const c = catForTx(t);
   const isIncome = t.type === INCOME;
   const note = String(t.note || '').trim();
-  return `<button class="tx" type="button" data-action="edit-tx" data-id="${esc(t.id)}">
-    <span class="tx-ic" style="background:${hexToRgba(c.color, .16)}">${esc(c.icon)}</span>
+  return `<button class="tx${t.id === lastAddedTxId ? ' newly-added' : ''}" type="button" data-action="edit-tx" data-id="${esc(t.id)}">
+    <span class="tx-ic" style="background:${hexToRgba(c.color, .16)};color:${c.color}">${icon(categoryIconName(c.icon))}</span>
     <span class="tx-body">
       <span class="tx-title">${esc(c.name)}</span>
       ${note ? `<span class="tx-note">${esc(note)}</span>` : ''}
@@ -787,8 +936,8 @@ let waveLastTs = 0;
 
 /** Радиусы внешней и внутренней границы волны в точке theta. */
 function donutWaveRadii(theta, seed, phase, lift) {
-  const outAmp = 6.2 + lift * 2.2;
-  const inAmp = 2.8 + lift * 1.2;
+  const outAmp = 10 + lift * 2;
+  const inAmp = 4.8 + lift * 1.2;
   const out = DONUT_BASE_OUT + outAmp * (
     0.55 * Math.sin(3 * theta + phase + seed)
     + 0.30 * Math.sin(5 * theta - phase * 0.65 + seed * 1.6 + 1.3)
@@ -798,7 +947,7 @@ function donutWaveRadii(theta, seed, phase, lift) {
     0.6 * Math.sin(4 * theta - phase * 0.8 + seed * 0.8 + 0.4)
     + 0.4 * Math.sin(6 * theta + phase * 0.55 + seed * 1.5 + 2.0)
   );
-  return [Math.max(50, inn - lift * 2.5), Math.min(98, out + lift * 3.0)];
+  return [Math.max(48, inn - lift * 1.5), Math.min(99.5, out + lift * 1.5)];
 }
 
 /** Путь одного волнистого сектора-кольца между углами a0 и a1 (в долях круга). */
@@ -808,19 +957,53 @@ function waveSegmentPath(a0, a1, seed, phase, lift, n) {
   let s = base + a0 + gap;
   let e = base + a1 - gap;
   if (e <= s) { s = base + a0; e = base + a1; }
-  const steps = Math.max(6, Math.ceil(((e - s) / (2 * Math.PI)) * 140));
-  const pts = [];
+  const span = e - s;
+  if (span <= 0.0001) return '';
+
+  const [inS, outS] = donutWaveRadii(s, seed, phase, lift);
+  const [inE, outE] = donutWaveRadii(e, seed, phase, lift);
+  // Скругляем все четыре угла сектора. Радиус ограничиваем толщиной кольца
+  // и длиной дуги, чтобы тонкие секторы не превращались в «каплю».
+  const midOut = (outS + outE) / 2;
+  const midIn = (inS + inE) / 2;
+  const thickness = Math.max(0, Math.min(outS - inS, outE - inE));
+  const rc = Math.min(8, span * midOut * 0.32, span * midIn * 0.32, thickness * 0.42);
+
+  const pt = (r, th) => [100 + r * Math.cos(th), 100 + r * Math.sin(th)];
+  const pOutS = pt(outS, s);
+  const pOutE = pt(outE, e);
+  const pInS = pt(inS, s);
+  const pInE = pt(inE, e);
+  const trimOutS = pt(outS - rc, s);
+  const trimOutE = pt(outE - rc, e);
+  const trimInS = pt(inS + rc, s);
+  const trimInE = pt(inE + rc, e);
+
+  const steps = Math.max(6, Math.ceil((span / (2 * Math.PI)) * 140));
+  const outerPts = [];
+  const outerFrom = s + rc / Math.max(1, outS);
+  const outerTo = e - rc / Math.max(1, outE);
   for (let i = 0; i <= steps; i++) {
-    const th = s + ((e - s) * i) / steps;
+    const th = outerFrom + ((outerTo - outerFrom) * i) / steps;
     const [, out] = donutWaveRadii(th, seed, phase, lift);
-    pts.push([100 + out * Math.cos(th), 100 + out * Math.sin(th)]);
+    outerPts.push(pt(out, th));
   }
-  for (let i = steps; i >= 0; i--) {
-    const th = s + ((e - s) * i) / steps;
+  const innerPts = [];
+  const innerFrom = e - rc / Math.max(1, inE);
+  const innerTo = s + rc / Math.max(1, inS);
+  for (let i = 0; i <= steps; i++) {
+    const th = innerFrom + ((innerTo - innerFrom) * i) / steps;
     const [inn] = donutWaveRadii(th, seed, phase, lift);
-    pts.push([100 + inn * Math.cos(th), 100 + inn * Math.sin(th)]);
+    innerPts.push(pt(inn, th));
   }
-  return 'M' + pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L') + ' Z';
+
+  const f = (p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+  let d = `M${f(trimOutS)} Q${f(pOutS)} ${f(outerPts[0])}`;
+  for (let i = 1; i < outerPts.length; i++) d += ` L${f(outerPts[i])}`;
+  d += ` Q${f(pOutE)} ${f(trimOutE)} L${f(trimInE)} Q${f(pInE)} ${f(innerPts[0])}`;
+  for (let i = 1; i < innerPts.length; i++) d += ` L${f(innerPts[i])}`;
+  d += ` Q${f(pInS)} ${f(trimInS)} Z`;
+  return d;
 }
 
 /** Полупрозрачный фоновый слой-волна, медленно плывущий вокруг кольца. */
@@ -832,7 +1015,7 @@ function waveHaloPath(index, phase) {
   const pts = [];
   for (let i = 0; i < steps; i++) {
     const th = base + (i / steps) * Math.PI * 2;
-    const out = 86 + (8.5 + index * 2.1) * (
+    const out = 86 + (11.5 + index * 2.4) * (
       0.55 * Math.sin(3 * th + phase * direction + seed)
       + 0.30 * Math.sin(5 * th - phase * 0.5 + seed * 1.5 + 1.1)
       + 0.15 * Math.sin(2 * th + phase * 0.3 + 0.5)
@@ -841,11 +1024,11 @@ function waveHaloPath(index, phase) {
   }
   for (let i = steps - 1; i >= 0; i--) {
     const th = base + (i / steps) * Math.PI * 2;
-    const inn = 62 - (4.5 + index) * (
+    const inn = 62 - (5.8 + index * 1.2) * (
       0.6 * Math.sin(4 * th - phase * 0.7 + seed)
       + 0.4 * Math.sin(6 * th + phase * 0.45 + 1.7)
     );
-    pts.push([100 + Math.max(48, inn) * Math.cos(th), 100 + Math.max(48, inn) * Math.sin(th)]);
+    pts.push([100 + Math.max(46, inn) * Math.cos(th), 100 + Math.max(46, inn) * Math.sin(th)]);
   }
   return 'M' + pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L') + ' Z';
 }
@@ -888,7 +1071,7 @@ function waveTick(ts) {
   const dt = Math.min(64, ts - waveLastTs);
   waveLastTs = ts;
   if (!document.hidden) {
-    wavePhase += dt * 0.00048;
+    wavePhase += dt * 0.00072;
     updateWaveDonuts(wavePhase);
   }
   if (!prefersReducedMotion) waveRaf = requestAnimationFrame(waveTick);
@@ -969,7 +1152,7 @@ function applyDonutSelection(which) {
   if (cat) {
     const pct = data.total > 0 ? (cat.value / data.total) * 100 : 0;
     const pctText = pct > 0 && pct < 1 ? '<1%' : Math.round(pct) + '%';
-    if (kicker) { kicker.hidden = false; kicker.textContent = `${cat.icon} ${cat.name}`; }
+    if (kicker) { kicker.hidden = false; kicker.textContent = cat.name; }
     if (totalEl) totalEl.textContent = moneyShort(cat.value);
     if (subEl) subEl.textContent = `${pctText} · ${cat.count} ${plural(cat.count, 'операция', 'операции', 'операций')}`;
   } else {
@@ -1026,7 +1209,7 @@ function openCategoryOpsSheet(which, catId) {
       <button class="icon-btn" type="button" data-action="close-sheet" aria-label="Закрыть">${icon('x')}</button>
     </div>
     <div class="cat-ops-head">
-      <span class="cat-bubble" style="background:${hexToRgba(cat.color, .16)}">${esc(cat.icon)}</span>
+      <span class="cat-bubble" style="background:${hexToRgba(cat.color, .16)};color:${cat.color}">${icon(categoryIconName(cat.icon))}</span>
       <div class="cat-ops-info">
         <div class="cat-ops-name">${esc(cat.name)}</div>
         <div class="card-sub">${esc(periodLabel)} · ${sorted.length} ${plural(sorted.length, 'операция', 'операции', 'операций')}</div>
@@ -1060,6 +1243,9 @@ function renderHome() {
   const inc = sumTx(monthTx, INCOME);
   const exp = sumTx(monthTx, EXPENSE);
   const balance = state.transactions.reduce((s, t) => s + (t.type === INCOME ? amt(t) : -amt(t)), 0);
+  const balTone = balanceTone(inc, exp);
+  const pulseClass = balancePulse ? ' pulse' : '';
+  balancePulse = false;
 
   const expCats = categoryStats(monthTx, EXPENSE);
   const totalExp = expCats.reduce((s, c) => s + c.value, 0);
@@ -1151,13 +1337,12 @@ function renderHome() {
     <header class="page-head">
       <div>
         <p class="eyebrow">${esc(dateLine)}</p>
-        <h1>${greeting}${state.settings.newYear ? ' 🎄' : ''}</h1>
+        <h1>${greeting}</h1>
       </div>
-      <img class="brand-mark" src="icons/icon-192.png" alt="" width="46" height="46">
     </header>
 
     <div class="stack">
-      <section class="balance-card" aria-label="Общий баланс">
+      <section class="balance-card${pulseClass}" style="${balTone.style}" data-balance-tone="${balTone.tone}" data-balance-strength="${balTone.strength.toFixed(3)}" aria-label="Общий баланс">
         <div class="balance-top">
           <span>Общий баланс</span>
           <span class="balance-month">${esc(monthName)}</span>
@@ -1170,13 +1355,13 @@ function renderHome() {
       </section>
 
       <div class="quick-row">
-        <button class="quick" type="button" data-action="add-tx" data-type="expense">
+        <button class="quick quick-expense" type="button" data-action="add-tx" data-type="expense">
           <span class="quick-ic qi-red">${icon('arrowDown')}</span><span>Расход</span>
         </button>
-        <button class="quick" type="button" data-action="add-tx" data-type="income">
+        <button class="quick quick-income" type="button" data-action="add-tx" data-type="income">
           <span class="quick-ic qi-green">${icon('arrowUp')}</span><span>Доход</span>
         </button>
-        <button class="quick" type="button" data-action="go-staff-today">
+        <button class="quick quick-staff" type="button" data-action="go-staff-today">
           <span class="quick-ic qi-violet">${icon('users')}</span><span>Явка</span>
         </button>
       </div>
@@ -1360,7 +1545,7 @@ function breakdownList(cats, total) {
       <span class="brk-dot" style="background:${c.color}"></span>
       <span class="brk-main">
         <span class="brk-top">
-          <span class="brk-name"><span class="em">${esc(c.icon)}</span><span>${esc(c.name)}</span></span>
+          <span class="brk-name"><span class="em" style="color:${c.color}">${icon(categoryIconName(c.icon), 'ic-sm')}</span><span>${esc(c.name)}</span></span>
           <span class="brk-amt">${esc(money(c.value))}</span>
         </span>
         <span class="brk-sub"><span>${c.count} ${plural(c.count, 'операция', 'операции', 'операций')}</span><span>${pctText}</span></span>
@@ -1433,8 +1618,13 @@ function renderBalanceChart(range, buckets, inc, exp) {
       <svg class="bal-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="График накопления за период">
         <defs>
           <linearGradient id="balFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#7c5cff" stop-opacity=".34"/>
-            <stop offset="100%" stop-color="#7c5cff" stop-opacity="0"/>
+            <stop offset="0%" style="stop-color:var(--primary);stop-opacity:.32"/>
+            <stop offset="55%" style="stop-color:#ff9fc4;stop-opacity:.14"/>
+            <stop offset="100%" style="stop-color:#ff9fc4;stop-opacity:0"/>
+          </linearGradient>
+          <linearGradient id="balStroke" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" style="stop-color:var(--primary)"/>
+            <stop offset="100%" style="stop-color:#ff8fb3"/>
           </linearGradient>
         </defs>
         <line class="bal-zero" x1="${PL}" x2="${W - PR}" y1="${zeroY.toFixed(1)}" y2="${zeroY.toFixed(1)}"/>
@@ -1616,7 +1806,7 @@ function renderFinance() {
       </div>
       <select id="finance-cat-filter" class="input select-input" aria-label="Фильтр по категории">
         <option value="all">Все категории</option>
-        ${periodCats.map((c) => `<option value="${esc(c.id)}" ${financeFilterCat === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}
+        ${periodCats.map((c) => `<option value="${esc(c.id)}" ${financeFilterCat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
       </select>
       <div class="filter-sum">Показано: <b>${filtered.length}</b> из ${tx.length} · Расходы <b>${esc(money(fExp))}</b> · Доходы <b>${esc(money(fInc))}</b></div>
     </div>` : '';
@@ -1791,7 +1981,7 @@ function renderStaff() {
   if (workers.length === 0) {
     content = `<div class="card">${emptyHtml('users', 'Пока нет сотрудников', 'Добавьте сотрудников — и сможете отмечать, кто вышел на работу, кто отсутствует, болеет или в отпуске.', `<button class="btn primary small" type="button" data-action="add-worker">${icon('plus')}<span>Добавить сотрудника</span></button>`)}</div>`;
   } else {
-    const rows = workers.map((w) => `<div class="worker-row">
+    const rows = workers.map((w) => `<div class="worker-row${w.id === lastAddedWorkerId ? ' newly-added' : ''}">
         <button class="worker-main" type="button" data-action="open-worker" data-id="${esc(w.id)}" aria-label="${esc(w.name)} — открыть карточку">
           <span class="avatar" style="background:${w.color}">${esc(initials(w.name))}</span>
           <span class="worker-info">
@@ -1906,10 +2096,10 @@ function renderSettings() {
     <div class="stack">
       <section class="card settings-card">
         <div class="card-title">Внешний вид</div>
-        <div class="seg seg-3" role="tablist" aria-label="Тема оформления">
-          ${[['system', 'Система'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([v, l]) => `<button class="seg-btn ${theme === v ? 'active' : ''}" type="button" data-action="set-theme" data-value="${v}">${l}</button>`).join('')}
+        <div class="theme-grid" role="group" aria-label="Тема оформления">
+          ${[['system', 'Система', 'theme-system'], ['light', 'Светлая', 'theme-light'], ['dark', 'Тёмная', 'theme-dark'], ['mono', 'Монохром', 'theme-mono']].map(([v, l, sw]) => `<button class="theme-opt ${theme === v ? 'active' : ''}" type="button" data-action="set-theme" data-value="${v}" aria-pressed="${theme === v}"><span class="theme-swatch ${sw}" aria-hidden="true"></span><span class="theme-opt-label">${l}</span></button>`).join('')}
         </div>
-        <div class="card-note">«Система» автоматически подстраивается под настройки телефона.</div>
+        <div class="card-note">«Система» автоматически подстраивается под настройки телефона. «Монохром» — чёрно-белое оформление.</div>
       </section>
 
       <section class="card settings-card ny-setting-card">
@@ -1987,7 +2177,6 @@ function renderSettings() {
       </section>
 
       <section class="card about-card">
-        <img class="about-logo" src="icons/icon-192.png" alt="" width="48" height="48">
         <div>
           <div class="about-name">Учёт</div>
           <div class="about-ver">Версия ${APP_VERSION} · офлайн-приложение</div>
@@ -2097,7 +2286,7 @@ function renderTxCats() {
     const sel = c.id === f.selectedCat;
     const style = sel ? `border-color:${c.color};background:${hexToRgba(c.color, .12)}` : '';
     return `<button class="cat-opt ${sel ? 'selected' : ''}" type="button" data-action="pick-cat" data-id="${esc(c.id)}" style="${style}" aria-pressed="${sel}">
-      <span class="cat-bubble" style="background:${hexToRgba(c.color, .16)}">${esc(c.icon)}</span>
+      <span class="cat-bubble" style="background:${hexToRgba(c.color, .16)};color:${c.color}">${icon(categoryIconName(c.icon))}</span>
       <span class="cat-name">${esc(c.name)}</span>
     </button>`;
   }).join('');
@@ -2221,6 +2410,7 @@ function saveTx() {
   const note = String(txForm.note || '').trim().slice(0, 200);
   const isEdit = !!txForm.editingId;
   const wasIncome = txForm.type === INCOME;
+  let savedTxId;
   if (isEdit) {
     const tx = state.transactions.find((t) => t.id === txForm.editingId);
     if (!tx) { closeSheet(); return; }
@@ -2229,9 +2419,14 @@ function saveTx() {
     tx.categoryId = catId;
     tx.date = date;
     tx.note = note;
+    savedTxId = tx.id;
   } else {
-    state.transactions.push({ id: uid('t-'), type: txForm.type, amount, categoryId: catId, date, note, createdAt: Date.now() });
+    savedTxId = uid('t-');
+    state.transactions.push({ id: savedTxId, type: txForm.type, amount, categoryId: catId, date, note, createdAt: Date.now() });
   }
+  lastAddedTxId = savedTxId;
+  balancePulse = true;
+  setTimeout(() => { if (lastAddedTxId === savedTxId) lastAddedTxId = null; }, 1400);
   lastCat[txForm.type] = catId;
   saveState();
   closeSheet();
@@ -2249,6 +2444,8 @@ async function deleteTx() {
   });
   if (!ok) return;
   state.transactions = state.transactions.filter((t) => t.id !== txForm.editingId);
+  if (lastAddedTxId === txForm.editingId) lastAddedTxId = null;
+  balancePulse = true;
   saveState();
   closeSheet();
   renderAll();
@@ -2463,14 +2660,17 @@ function saveWorker(btn) {
     w.role = role;
     w.phone = phone;
     w.dailyRate = rate;
+    lastAddedWorkerId = w.id;
+    setTimeout(() => { if (lastAddedWorkerId === w.id) lastAddedWorkerId = null; }, 1400);
     saveState();
     renderAll();
     showToast('Данные сотрудника обновлены');
     if (returnMonth) openWorkerDetail(id, returnMonth);
     else closeSheet();
   } else {
+    const newWorkerId = uid('w-');
     state.workers.push({
-      id: uid('w-'),
+      id: newWorkerId,
       name: name.slice(0, 60),
       role,
       phone,
@@ -2478,6 +2678,8 @@ function saveWorker(btn) {
       color: WORKER_COLORS[state.workers.length % WORKER_COLORS.length],
       createdAt: Date.now(),
     });
+    lastAddedWorkerId = newWorkerId;
+    setTimeout(() => { if (lastAddedWorkerId === newWorkerId) lastAddedWorkerId = null; }, 1400);
     saveState();
     closeSheet();
     renderAll();
@@ -2630,8 +2832,8 @@ function openCategoriesSheet(type) {
   const cats = state.categories.filter((c) => c.type === type);
   const rows = cats.map((c) => {
     const count = state.transactions.filter((t) => t.categoryId === c.id).length;
-    return `<div class="cat-row">
-      <span class="cat-bubble" style="background:${hexToRgba(c.color, .16)}">${esc(c.icon)}</span>
+    return `<div class="cat-row${c.id === lastAddedCategoryId ? ' newly-added' : ''}">
+      <span class="cat-bubble" style="background:${hexToRgba(c.color, .16)};color:${c.color}">${icon(categoryIconName(c.icon))}</span>
       <div class="cat-row-info">
         <span class="cat-row-name">${esc(c.name)}</span>
         <span class="cat-row-sub">${count ? `${count} ${plural(count, 'операция', 'операции', 'операций')}` : 'Нет операций'}</span>
@@ -2677,7 +2879,7 @@ let catForm = null;
 
 function openCategoryForm(type) {
   if (type !== INCOME && type !== EXPENSE) return;
-  catForm = { type, emoji: EMOJIS[0], color: CATEGORY_COLORS[0] };
+  catForm = { type, icon: CATEGORY_ICONS[0], color: CATEGORY_COLORS[0] };
   openSheet(`
     <div class="sheet-grip"></div>
     <div class="sheet-head">
@@ -2689,8 +2891,8 @@ function openCategoryForm(type) {
     <input type="text" id="cf-name" class="input" maxlength="24" placeholder="Например: Спорт" autocomplete="off">
     <div class="field-error" id="cf-error" hidden></div>
     <div class="field-label">Иконка</div>
-    <div class="emoji-grid">
-      ${EMOJIS.map((e) => `<button class="emoji-opt ${e === catForm.emoji ? 'selected' : ''}" type="button" data-action="pick-emoji" data-emoji="${esc(e)}" aria-label="Иконка ${esc(e)}">${esc(e)}</button>`).join('')}
+    <div class="icon-grid">
+      ${CATEGORY_ICONS.map((name) => `<button class="icon-opt ${name === catForm.icon ? 'selected' : ''}" type="button" data-action="pick-icon" data-icon="${name}" aria-label="${esc(CATEGORY_ICON_LABELS[name] || 'Иконка')}" title="${esc(CATEGORY_ICON_LABELS[name] || 'Иконка')}">${icon(name)}</button>`).join('')}
     </div>
     <div class="field-label">Цвет</div>
     <div class="color-grid">
@@ -2720,14 +2922,17 @@ function saveCategory() {
     nameEl.focus();
     return;
   }
+  const newCategoryId = uid('cat-');
   state.categories.push({
-    id: uid('cat-'),
+    id: newCategoryId,
     type: catForm.type,
     name: name.slice(0, 24),
-    icon: catForm.emoji,
+    icon: catForm.icon,
     color: catForm.color,
     custom: true,
   });
+  lastAddedCategoryId = newCategoryId;
+  setTimeout(() => { if (lastAddedCategoryId === newCategoryId) lastAddedCategoryId = null; }, 1400);
   const type = catForm.type;
   saveState();
   renderAll();
@@ -3516,7 +3721,7 @@ document.addEventListener('click', (e) => {
       }
       break;
     case 'set-theme':
-      if (['system', 'light', 'dark'].includes(el.dataset.value)) {
+      if (['system', 'light', 'dark', 'mono'].includes(el.dataset.value)) {
         state.settings.theme = el.dataset.value;
         saveState();
         applyTheme();
@@ -3528,7 +3733,7 @@ document.addEventListener('click', (e) => {
       saveState();
       applyNewYearMode();
       renderAll();
-      showToast(state.settings.newYear ? 'Новогодний режим включён 🎄' : 'Новогодний режим выключен');
+      showToast(state.settings.newYear ? 'Новогодний режим включён' : 'Новогодний режим выключен');
       break;
     case 'set-currency':
       if (CURRENCIES.some((c) => c.symbol === el.dataset.value)) {
@@ -3547,10 +3752,10 @@ document.addEventListener('click', (e) => {
     case 'delete-category':
       deleteCategory(el.dataset.id, el.dataset.type);
       break;
-    case 'pick-emoji':
+    case 'pick-icon':
       if (catForm) {
-        catForm.emoji = el.dataset.emoji;
-        sheetEl.querySelectorAll('.emoji-opt').forEach((b) => b.classList.toggle('selected', b.dataset.emoji === catForm.emoji));
+        catForm.icon = el.dataset.icon;
+        sheetEl.querySelectorAll('.icon-opt').forEach((b) => b.classList.toggle('selected', b.dataset.icon === catForm.icon));
       }
       break;
     case 'pick-color':
@@ -3695,6 +3900,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 if (backdropEl) backdropEl.addEventListener('click', closeSheet);
+if (sheetEl) sheetEl.addEventListener('pointerdown', sheetDragStart);
 
 document.getElementById('confirm-ok').addEventListener('click', () => settleConfirm(true));
 document.getElementById('confirm-cancel').addEventListener('click', () => settleConfirm(false));
@@ -3736,6 +3942,28 @@ function handleLaunchAction() {
   try { history.replaceState(null, '', location.pathname + location.hash); } catch (err) { /* ignore */ }
 }
 
+function spawnRipple(e) {
+  if (prefersReducedMotion) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const host = e.target && e.target.closest ? e.target.closest('button, .date-pick') : null;
+  if (!host || host.disabled || host.getAttribute('aria-disabled') === 'true') return;
+  const rect = host.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const cs = getComputedStyle(host);
+  if (cs.position === 'static') host.style.position = 'relative';
+  if (cs.overflow === 'visible') host.style.overflow = 'hidden';
+  const size = Math.max(rect.width, rect.height) * 1.8;
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple';
+  ripple.style.width = `${size}px`;
+  ripple.style.height = `${size}px`;
+  ripple.style.left = `${e.clientX - rect.left}px`;
+  ripple.style.top = `${e.clientY - rect.top}px`;
+  host.appendChild(ripple);
+  ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+  setTimeout(() => ripple.remove(), 800);
+}
+
 function init() {
   applyTheme();
   buildGarland();
@@ -3743,6 +3971,7 @@ function init() {
   renderAll();
   switchView('home', { scroll: false });
   ensureWaveAnimation();
+  document.addEventListener('pointerdown', spawnRipple, true);
   if (reduceMotionQuery && reduceMotionQuery.addEventListener) {
     reduceMotionQuery.addEventListener('change', (e) => {
       prefersReducedMotion = e.matches;
