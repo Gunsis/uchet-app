@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Учёт — финансы и работники</title>
   <meta name="description" content="Личные финансы и учёт посещаемости сотрудников. Работает офлайн, данные хранятся на устройстве.">
-  <meta name="theme-color" content="#f2f2f7">
+  <meta name="theme-color" content="#f5f6fa">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Учёт">
@@ -26,11 +26,8 @@
       <section class="view" id="view-settings" data-view="settings" aria-label="Настройки"></section>
     </main>
 
-    <button class="fab" id="fab" type="button" data-action="add-tx" data-type="expense" aria-label="Добавить операцию">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-
     <nav class="tabbar" aria-label="Разделы">
+      <span class="brand"><svg viewBox="0 0 40 40" fill="none" stroke-width="8" stroke-linecap="round" aria-hidden="true"><path d="M20 5a15 15 0 1 0 15 15" stroke="#6557e8"/><path d="M30 8l3 3" stroke="#25ba9d"/></svg>Учёт</span>
       <button class="tab" type="button" data-action="switch-view" data-view="home">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M12 16v3"/></svg>
         <span>Обзор</span>
@@ -38,6 +35,9 @@
       <button class="tab" type="button" data-action="switch-view" data-view="finance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2.5 2.5 0 0 1 2.5-2.5h11"/><rect x="3.5" y="7.5" width="17" height="12.5" rx="3"/><path d="M16 13.75h2.2"/></svg>
         <span>Финансы</span>
+      </button>
+      <button class="fab" id="fab" type="button" data-action="add-tx" data-type="expense" aria-label="Добавить операцию">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Операция</span>
       </button>
       <button class="tab" type="button" data-action="switch-view" data-view="staff">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.5-3.4 3-5.2 6.2-5.2s5.7 1.8 6.2 5.2"/><path d="M16 5.2a3 3 0 0 1 0 5.8"/><path d="M18 14.9c1.8.5 3 1.9 3.3 4.1"/></svg>
@@ -70,6 +70,7 @@
   <input type="file" id="import-file" accept=".json,application/json" hidden>
   <input type="file" id="kaspi-file" accept=".pdf,application/pdf" hidden>
   <script src="kaspi.js" defer></script>
+  <script src="staff-costs.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

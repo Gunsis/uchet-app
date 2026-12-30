@@ -1,4 +1,4 @@
-/* Импорт выписки Kaspi Gold (PDF) в «Учёт».
+/* Импорт выписок Kaspi Gold и Freedom (PDF) в «Учёт».
    Разбор полностью локальный: PDF читается через локальный pdf.js, данные никуда не отправляются. */
 (function () {
   'use strict';
@@ -64,7 +64,7 @@
   }
 
   function isInternalTransfer(description) {
-    return INTERNAL_RE.test(String(description || ''));
+    return INTERNAL_RE.test(String(description || '').replace(/ё/gi, 'е'));
   }
 
   function guessCategory(description, type) {
@@ -160,6 +160,67 @@
     return ops;
   }
 
+  // Freedom Super Card: дата расположена по центру строки, а описание бывает многострочным.
+  // Объединяем соседние строки в каждой колонке до сопоставления с датами.
+  function freedomCells(items) {
+    const cells = [];
+    for (const item of items.slice().sort((a, b) => b.y - a.y || a.x - b.x)) {
+      const prev = cells[cells.length - 1];
+      if (prev && prev.bottom - item.y < 16) {
+        prev.text += ' ' + item.str;
+        prev.bottom = item.y;
+      } else {
+        cells.push({ top: item.y, bottom: item.y, text: item.str });
+      }
+    }
+    return cells.map(c => ({ y: (c.top + c.bottom) / 2, text: c.text.replace(/\s+/g, ' ').trim() }));
+  }
+
+  function parseFreedomPages(pages) {
+    const ops = [];
+    pages.forEach((items, i) => {
+      const header = items.find(t => /^Валюта$/i.test(t.str.trim()) && t.x > 220 && t.x < 300);
+      const dates = items.filter(t => t.x < 125 && /^\d\d\.\d\d\.20\d\d$/.test(t.str.trim()));
+      if (!dates.length) return;
+      const fail = () => { throw new Error(`Не удалось прочитать таблицу Freedom на стр. ${i + 1}. Импорт остановлен.`); };
+      if (!header) fail();
+      const body = items.filter(t => t.y < header.y - 4);
+      const labels = freedomCells(body.filter(t => t.x >= 302 && t.x < 380));
+      const details = freedomCells(body.filter(t => t.x >= 380));
+      const cell = (cells, y) => cells.find(c => Math.abs(c.y - y) < 2)?.text || '';
+      for (const anchor of dates.sort((a, b) => b.y - a.y)) {
+        const date = normalizeDate(anchor.str.trim().replace(/\.20(\d\d)$/, '.$1'));
+        const col = (l, r) => body.filter(t => t.x >= l && t.x < r && Math.abs(t.y - anchor.y) < 2)
+          .sort((a, b) => a.x - b.x).map(t => t.str).join('').replace(/\s/g, '');
+        const value = /^([+−-])(\d{1,3}(?:,\d{3})+|\d+)\.(\d\d)([₸$€₽]?)$/.exec(col(125, 263));
+        const currency = col(263, 302);
+        const operation = cell(labels, anchor.y);
+        const detail = cell(details, anchor.y);
+        if (!date || !value || !currency || !operation || !detail) fail();
+        const amount = Number(value[2].replace(/,/g, '') + value[3]) / 100;
+        if (!Number.isFinite(amount) || amount <= 0) fail();
+        const type = value[1] === '+' ? 'income' : 'expense';
+        const description = operation + ' ' + detail;
+        const pending = /в обработке/i.test(operation);
+        const internal = isInternalTransfer(description);
+        ops.push({ date, amount, currency, type, operation, details: detail, description, internal,
+          pending, categoryId: guessCategory(description, type), page: i + 1 });
+      }
+    });
+    return ops;
+  }
+
+  function parseStatement(pages) {
+    const first = (pages[0] || []).map(t => t.str.trim()).join(' ');
+    const freedom = /bankffin\.kz|фридом банк казахстан/i.test(first);
+    const bank = freedom ? 'freedom' : 'kaspi';
+    const last4 = pages.slice(0, 2).flat().map(t => t.str.trim()).join(" ").match(/Номер карты\s*:\s*\*+(\d{4})(?!\d)/i)?.[1] || '';
+    const ops = freedom ? parseFreedomPages(pages) : parsePages(pages);
+    if (!ops.length) throw new Error('Нужна текстовая PDF-выписка Kaspi Gold или Freedom Super Card.');
+    return { bank, last4, ops, pages: pages.length };
+  }
+
+
   let pdfjsPromise = null;
   function loadPdfJs() {
     if (!pdfjsPromise) {
@@ -185,10 +246,10 @@
     try {
       doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
     } catch (err) {
-      throw new Error('Не удалось открыть PDF. Убедитесь, что это выписка Kaspi Gold');
+      throw new Error('Не удалось открыть PDF. Выберите выписку Kaspi Gold или Freedom Super Card');
     }
     const pageCount = doc.numPages;
-    if (pageCount > 80) throw new Error('Слишком много страниц в выписке');
+    if (pageCount > 80) { await doc.destroy(); throw new Error('Слишком много страниц в выписке'); }
     const pages = [];
     try {
       for (let p = 1; p <= pageCount; p++) {
@@ -201,12 +262,8 @@
     } finally {
       try { await doc.destroy(); } catch (err) { /* ignore */ }
     }
-    const ops = parsePages(pages);
-    if (!ops.length) {
-      throw new Error('В PDF не найдено операций. Нужна выписка Kaspi Gold с таблицей «Дата · Сумма · Операция · Детали»');
-    }
-    return { ops, pages: pageCount };
+    return parseStatement(pages);
   }
 
-  window.KaspiImport = { parsePdf, parsePages, normalizeDate, guessCategory, isInternalTransfer };
+  window.KaspiImport = { parsePdf, parsePages, parseStatement, parseFreedomPages, normalizeDate, guessCategory, isInternalTransfer };
 })();

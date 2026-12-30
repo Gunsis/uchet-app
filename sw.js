@@ -1,12 +1,13 @@
 /* Service worker приложения «Учёт».
    Стратегия: сеть → кэш (network first). Когда есть интернет, всегда свежая версия;
    офлайн приложение открывается из кэша. При обновлении файлов увеличьте CACHE_VERSION. */
-const CACHE_VERSION = 'uchet-v1.7.1';
+const CACHE_VERSION = 'uchet-v1.9.1';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './staff-costs.js',
   './kaspi.js',
   './manifest.webmanifest',
   './icons/favicon.svg',
@@ -35,7 +36,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('uchet-v') && k !== CACHE_VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
