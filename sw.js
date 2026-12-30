@@ -1,7 +1,7 @@
 /* Service worker приложения «Учёт».
    Стратегия: сеть → кэш (network first). Когда есть интернет, всегда свежая версия;
    офлайн приложение открывается из кэша. При обновлении файлов увеличьте CACHE_VERSION. */
-const CACHE_VERSION = 'uchet-v1.9.1';
+const CACHE_VERSION = 'uchet-v1.9.2';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './kaspi.js',
   './manifest.webmanifest',
   './icons/favicon.svg',
+  './icons/winter.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-192.png',

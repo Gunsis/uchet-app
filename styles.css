@@ -1489,40 +1489,47 @@ textarea.input { resize: vertical; min-height: 70px; }
 [data-theme="dark"] .toast { background: #f2f2f7; color: #000000; }
 
 /* ---------- Новогодний режим ---------- */
-.ny-garland {
-  display: none;
-  position: absolute;
-  top: calc(2px + env(safe-area-inset-top));
-  left: 8px;
-  right: 8px;
-  height: 54px;
-  z-index: 15;
-  pointer-events: none;
-  --ny-wire: rgba(60, 60, 67, .35);
-  transform-origin: 50% 0;
-  animation: nySway 7s ease-in-out infinite;
+/* Декор занимает только оставшуюся справа от суммы ширину. */
+.balance-heading {display:flex;align-items:stretch;width:100%}
+.balance-figures {min-width:0;max-width:100%}
+.position-card {overflow:hidden;--ny-top:24px;--ny-right:28px}
+.winter-space {display:none;position:relative;flex:1;min-width:0;pointer-events:none}
+html[data-newyear="on"] .winter-space {display:block}
+.winter-art {
+  position:absolute;top:calc(-1 * var(--ny-top));right:calc(-1 * var(--ny-right));bottom:0;left:7px;
+  background:url("icons/winter.svg") no-repeat right top / contain;overflow:hidden;
 }
-[data-theme="dark"] .ny-garland { --ny-wire: rgba(235, 235, 245, .38); }
-html[data-newyear="on"] .ny-garland { display: block; }
-.ny-garland svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.ny-bulb {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nyTwinkle 2.6s ease-in-out infinite;
-  animation-delay: var(--delay, 0s);
-  filter: drop-shadow(0 0 3px var(--bulb)) drop-shadow(0 0 6px var(--bulb));
+.winter-preview {display:block;width:72px;height:56px;flex:none;overflow:hidden;border-radius:14px;background:#daf5eb url("icons/winter.svg") no-repeat right top / contain}
+[data-theme="dark"] .winter-preview {background-color:#15453d}
+[data-theme="mono"] :is(.winter-art,.winter-preview) {filter:grayscale(1)}
+@media(max-width:919px) {
+  .position-card {--ny-top:18px;--ny-right:20px}
+  .winter-preview {width:55px;height:43px;border-radius:11px}
+  .ny-setting {gap:10px}
 }
-@keyframes nyTwinkle {
-  0%, 100% { opacity: .55; transform: scale(.86); }
-  50% { opacity: 1; transform: scale(1.08); }
+@media(max-width:360px) {
+  .position-card {--ny-top:15px;--ny-right:15px}
+  .winter-preview {width:40px;height:32px}
 }
-@keyframes nySway {
-  0%, 100% { transform: rotate(-.35deg); }
-  50% { transform: rotate(.35deg); }
+@media(prefers-reduced-motion:no-preference) {
+  .winter-art::before,.winter-art::after {
+    content:"";position:absolute;inset:-100% 0 0;
+    background:radial-gradient(circle at 14% 31%,#fff 1.1px,transparent 1.8px),
+               radial-gradient(circle at 42% 64%,#fff 1.4px,transparent 2px),
+               radial-gradient(circle at 77% 35%,#fff 1.6px,transparent 2.2px),
+               radial-gradient(circle at 30% 87%,#fff 1px,transparent 1.8px),
+               radial-gradient(circle at 92% 78%,#fff 1.1px,transparent 1.8px);
+    background-size:100% 50%;opacity:.9;animation:cornerSnow 8s linear infinite;
+  }
+  .winter-art::after {animation-duration:13s;animation-delay:-5s;opacity:.6;left:13%}
+  @keyframes cornerSnow {
+    0% {transform:translate(0,0)}
+    32% {transform:translate(-3%,16%)}
+    77% {transform:translate(2%,38.5%)}
+    100% {transform:translate(0,50%)}
+  }
 }
-.ny-snow { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
-html[data-newyear="on"] .ny-snow { display: block; }
-html[data-newyear="on"] .page-head { padding-top: calc(56px + env(safe-area-inset-top)); }
+
 
 .ny-setting-card { padding: 16px 18px; }
 .ny-setting { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
@@ -1558,12 +1565,6 @@ html[data-newyear="on"] .page-head { padding-top: calc(56px + env(safe-area-inse
   transition: transform .35s var(--ease-spring);
 }
 .switch.on .switch-knob { transform: translateX(22px); }
-
-@media (prefers-reduced-motion: reduce) {
-  html[data-newyear="on"] .ny-snow { display: none; }
-  .ny-garland { animation: none; }
-  .ny-bulb { animation: none; opacity: .9; transform: none; }
-}
 
 /* ---------- Плавные анимации и переходы ---------- */
 @keyframes itemIn {
@@ -1751,7 +1752,6 @@ html[data-theme="mono"] .fab,
 html[data-theme="mono"] #sheet,
 html[data-theme="mono"] .confirm-wrap,
 html[data-theme="mono"] #toast,
-html[data-theme="mono"] .ny-garland { filter: grayscale(1); }
 
 /* ---------- Импорт выписки Kaspi ---------- */
 .kaspi-summary { font-size: 12.5px; color: var(--text-2); line-height: 1.45; margin: 8px 2px 0; }
@@ -1836,9 +1836,7 @@ html[data-theme="mono"] .ny-garland { filter: grayscale(1); }
   .tab { flex-direction: row; font-size: 14px; gap: 8px; padding: 12px 16px; border-radius: 15px; }
   .tabbar .fab { order: 3; margin-left: auto; }
   .tabbar:has(.fab.hidden)::after { content: ""; margin-left: auto; width: 48px; }
-  .ny-garland { left: auto; right: 24px; width: 380px; top: 89px; height: 54px; }
-  .view .page-head, html[data-newyear="on"] .page-head { padding: 22px 2px 20px; }
-  html[data-newyear="on"] .accounts-link { margin-right: 392px; }
+  .view .page-head { padding: 22px 2px 20px; }
   #view-home > .stack, #view-staff > .stack, #view-settings > .stack, .analysis {
     display: grid;
     grid-template-columns: minmax(0,1.28fr) minmax(0,1fr);
@@ -1977,8 +1975,6 @@ html[data-theme="mono"] .ny-garland { filter: grayscale(1); }
   .journal .filter-sum {grid-column:1/-1;text-align:left}
   .home-side .donut-wrap {width:225px!important}
   .home-side .donut-total {font-size:21px}
-  .ny-garland {width:330px}
-  html[data-newyear="on"] .accounts-link {margin-right:345px}
 }
 
 .row-ic.freedom-ic { background: linear-gradient(135deg,#75cb37,#008152); color: white; }
@@ -2061,7 +2057,6 @@ body {background:var(--bg)}
 button:is(.text-link,.week-day,.again,.pin-choice,.pending-link,.cost-line,.day-link) {border:none;background:none;padding:0;font:inherit;min-width:0;box-shadow:none}
 
 
-html[data-newyear="on"] .head-tools .accounts-link {margin:0}
 .panel-head,.week-top {justify-content:space-between;gap:6px;min-height:30px}
 .panel-head {margin:-4px 0 13px}
 button.text-link {font-size:13px;font-weight:600;gap:3px;color:var(--primary);min-height:32px}
@@ -2172,7 +2167,6 @@ button.day-link {padding:12px 9px}
   .app .tab svg {width:20px;height:20px}
   #view-home>.stack.dashboard {grid-template-columns:minmax(0,1.44fr) minmax(0,1fr)}
   .app .view .page-head {padding:26px 0 21px}
-  .app .ny-garland {width:240px;left:20%;top:68px}
   .sheet {bottom:5vh;border-radius:22px}
 }
 @media(max-width:919px) {

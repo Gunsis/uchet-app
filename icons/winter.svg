@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 240 166" preserveAspectRatio="xMaxYMin meet" fill="none">
+  <defs>
+    <linearGradient id="metal">
+      <stop stop-color="#a66b26"/><stop offset=".26" stop-color="#ffe7a2"/><stop offset=".46" stop-color="#fffae1"/>
+      <stop offset=".7" stop-color="#dea043"/><stop offset=".91" stop-color="#ffdb78"/><stop offset="1" stop-color="#99622a"/>
+    </linearGradient>
+    <radialGradient id="ruby" cx=".32" cy=".23" r=".82">
+      <stop stop-color="#ff9c83"/><stop offset=".29" stop-color="#f25850"/><stop offset=".65" stop-color="#d5263f"/>
+      <stop offset=".89" stop-color="#9c1335"/><stop offset="1" stop-color="#c8424c"/>
+    </radialGradient>
+    <radialGradient id="satin" cx=".3" cy=".23" r=".83">
+      <stop stop-color="#fffce6"/><stop offset=".3" stop-color="#ffde8d"/><stop offset=".73" stop-color="#e09b41"/>
+      <stop offset=".91" stop-color="#b97834"/><stop offset="1" stop-color="#ecc479"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff"/><stop offset=".18" stop-color="#fff4bd"/><stop offset=".38" stop-color="#ffd479" stop-opacity=".48"/><stop offset="1" stop-color="#ffc767" stop-opacity="0"/>
+    </radialGradient>
+    <g id="light"><circle r="14" fill="url(#glow)"/><circle r="2.5" fill="#ffffef"/></g>
+    <path id="glint" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9" fill="#fffdf0"/>
+    <g id="fir" stroke-linecap="round">
+      <path d="M0 0Q48 4 104-1" stroke="currentColor" stroke-width="2"/>
+      <g stroke="currentColor" stroke-width="2.5">
+        <path d="M0 0L22-20M7 0L34-16M13 0L36-22M18 1L49-16M24 1L55-21M30 1L59-15M37 1L66-18M44 1L76-13M50 1L83-16M56 1L86-9M63 1L91-10M72 0L102-6M81 0L111-3"/>
+        <path d="M2 0L17 14M9 0L33 22M15 1L40 18M21 1L49 23M27 1L56 19M35 1L62 22M41 1L71 16M48 1L76 18M55 1L87 15M61 1L93 12M69 1L100 10M78 1L108 5M86 0L114 1"/>
+      </g>
+      <path d="M7-1L35-11M21 0L51-12M32 0L67-10M54 0L79-7M64 1L99 6M9 0L33 12M27 1L58 13M43 1L73 10M54 1L83 8" stroke="#a7d7ac" opacity=".64" stroke-width="1.4"/>
+    </g>
+    <g id="cap">
+      <circle cy="-7" r="3.2" stroke="#b98443" stroke-width="1.6"/>
+      <path d="M-7 1L-6-5Q0-7 6-5L7 1Q0 4-7 1" fill="url(#metal)"/>
+      <path d="M-5-3H5M-5 0H5" stroke="#936128" opacity=".56"/>
+    </g>
+    <path id="ice" d="M0 0V-22M-4-18L0-14 4-18M-6-13L0-8 6-13M0-4L-6-10M0-4L6-10" stroke-linecap="round"/>
+  </defs>
+  <!-- Fine hanging threads -->
+  <g stroke="#b18a4d" stroke-width="1.15">
+    <path d="M72 0V55M135 0V67M199 0V40"/>
+  </g>
+  <g stroke="#ffedb5" stroke-width=".6">
+    <path d="M73 0V55M136 0V67M200 0V40"/>
+  </g>
+  <g transform="translate(72 65)">
+    <path fill="#d18a33" d="M0-16L5-5 17-4 8 4 10 16 0 10-10 16-8 4-17-4-5-5Z"/>
+    <path fill="#ffdd83" d="M0 0L0-16 5-5 17-4 0 0 10 16 0 10-10 16 0 0-17-4-5-5Z"/>
+    <path fill="#fff1bd" d="M0 0L-5-5 0-16ZM0 0L-8 4-10 16Z"/>
+    <path fill="#a86526" d="M0 0L8 4 17-4ZM0 0L0 10-10 16Z"/>
+  </g>
+  <g transform="translate(199 69)">
+    <use xlink:href="#cap" transform="translate(0 -20) scale(.74)"/>
+    <circle r="21" fill="url(#satin)"/>
+    <path d="M0-21C-21-16-21 16 0 21C21 16 21-16 0-21M0-21C-8-15-8 15 0 21C8 15 8-15 0-21" stroke="#fffae5" stroke-width="1.5" opacity=".78"/>
+    <path d="M-14-10Q-12-14-9-15" stroke="#fff" stroke-linecap="round" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(135 109)">
+    <use xlink:href="#cap" transform="translate(0 -33)"/>
+    <circle r="34" fill="url(#ruby)"/>
+    <g stroke="#ffefca" stroke-width="1.65" transform="rotate(15)">
+      <use xlink:href="#ice"/><use xlink:href="#ice" transform="rotate(60)"/><use xlink:href="#ice" transform="rotate(120)"/>
+      <use xlink:href="#ice" transform="rotate(180)"/><use xlink:href="#ice" transform="rotate(240)"/><use xlink:href="#ice" transform="rotate(300)"/>
+      <circle r="26" stroke-width="2.4" stroke-dasharray=".1 10.11" stroke-linecap="round"/>
+    </g>
+    <path d="M-25-13Q-22-20-15-24" stroke="#fff7da" stroke-width="4" stroke-linecap="round" opacity=".72"/>
+    <path d="M6 31Q21 29 29 13" stroke="#ff9c76" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>
+  </g>
+  <!-- Pine tips and warm fairy lights -->
+  <g>
+    <use xlink:href="#fir" transform="translate(265 -25) rotate(106) scale(1.23)" color="#145548"/>
+    <use xlink:href="#fir" transform="translate(205 -28) rotate(125) scale(.99)" color="#166458"/>
+    <use xlink:href="#fir" transform="translate(130 -15) rotate(158) scale(.91)" color="#377e68"/>
+    <use xlink:href="#fir" transform="translate(208 -12) rotate(162) scale(1.21)" color="#0d4c45"/>
+    <use xlink:href="#fir" transform="translate(259 -9) rotate(144) scale(.84)" color="#28785c"/>
+    <use xlink:href="#fir" transform="translate(258 6) rotate(110) scale(.94)" color="#348165"/>
+    <use xlink:href="#fir" transform="translate(184 -12) rotate(167) scale(.93)" color="#479374"/>
+    <use xlink:href="#fir" transform="translate(250 -22) rotate(158) scale(.92)" color="#1f6853"/>
+  </g>
+  <path d="M42-1Q68 33 110 15T183 21T244 15" stroke="#ffd999" stroke-width="1.1" opacity=".72"/>
+  <use xlink:href="#light" x="57" y="12"/><use xlink:href="#light" x="89" y="21"/>
+  <use xlink:href="#light" x="123" y="11"/><use xlink:href="#light" x="163" y="11"/>
+  <use xlink:href="#light" x="193" y="26"/><use xlink:href="#light" x="226" y="26"/>
+  <use xlink:href="#glint" x="29" y="43"/><use xlink:href="#glint" x="175" y="58"/>
+  <use xlink:href="#glint" x="77" y="129"/><use xlink:href="#glint" x="210" y="117"/>
+  <g fill="#fff9dc"><circle cx="45" cy="97" r="2.2"/><circle cx="97" cy="50" r="2.3"/><circle cx="178" cy="143" r="2"/><circle cx="133" cy="155" r="1.6"/><circle cx="222" cy="98" r="1.6"/></g>
+</svg>
